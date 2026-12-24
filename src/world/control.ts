@@ -1,0 +1,27 @@
+import { Vector3 } from 'three';
+import type { Time } from './world';
+
+const h = new Date().getHours();
+/** 歩く操作と、主人公の位置（毎フレーム変わるので、画面の状態とは分ける） */
+export const control = {
+  pos: new Vector3(0, 0, 9),
+  ry: Math.PI,
+  target: null as Vector3 | null,
+  onArrive: null as (() => void) | null,
+  stuck: 0,
+  snap: true,
+  joy: { x: 0, y: 0 },
+  keys: new Set<string>(),
+  time: (h >= 19 || h < 5 ? 'night' : h >= 16 ? 'evening' : 'day') as Time,
+  walkTo(x: number, z: number, then?: () => void) {
+    this.target = new Vector3(x, 0, z);
+    this.onArrive = then ?? null;
+    this.stuck = 0;
+  },
+  input(): [number, number] {
+    const k = this.keys;
+    const x = Number(k.has('arrowright') || k.has('d')) - Number(k.has('arrowleft') || k.has('a')) + this.joy.x;
+    const z = Number(k.has('arrowdown') || k.has('s')) - Number(k.has('arrowup') || k.has('w')) + this.joy.y;
+    return [x, z];
+  },
+};
