@@ -4,11 +4,13 @@ import { setsOf } from '../src/content/sets';
 import { shuffle } from '../src/engine/judge';
 import { ARGUMENT, argumentOk, ENGLISH, linearOk, marketOk, OHM, ohmOk, OHMS, VOLTS } from '../src/engine/labs';
 import { DAY, dueList, update } from '../src/engine/review';
-import { advance, cheer, freshPlace, goalName, next, phaseName, type PlaceState, toPhaseUp } from '../src/engine/run';
+import { advance, cheer, freshPlace, goalName, next, type Next, phaseName, pick, type PlaceState, POOL, SIZE, toPhaseUp } from '../src/engine/run';
 import { readSave } from '../src/save';
 
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 const ids = setsOf('math', 1).flatMap((s) => s.problems.map((p) => p.id));
+/** 実際に挑む数（セットは12個から8つを選ぶ） */
+const size = (n: Exclude<Next, { kind: 'fog' }>) => (n.kind === 'set' ? pick(n.ids, {}, Math.random) : n.ids).length;
 /** 初見で miss 個を開けられなかった記録 */
 const record = (miss: number) => Object.fromEntries(ids.map((id, i) => [id, i >= miss]));
 /** PHASE UP か、行き止まりまで CLEAR し続ける */
@@ -19,7 +21,7 @@ function play(first: Record<string, boolean>) {
     const n = next('math', s, first);
     if (n.kind === 'fog') break;
     const r = advance('math', s, n, first);
-    log.push(`${n.kind}${n.ids.length}${r.up ? '↑' : ''}`);
+    log.push(`${n.kind}${size(n)}${r.up ? '↑' : ''}`);
     s = r.state;
     if (r.up) break;
   }
@@ -43,7 +45,7 @@ describe('進み方', () => {
     const miss = setsOf('science', 4).flatMap((x) => x.problems.map((p) => p.id)).slice(0, 9), first = Object.fromEntries(miss.map((id) => [id, false]));
     let s: PlaceState = { phase: 4, cleared: [], rematch: 0 };
     const log: number[] = [];
-    while (s.phase === 4 && log.length < 20) { const n = next('science', s, first); if (n.kind === 'fog') break; log.push(n.ids.length); s = advance('science', s, n, first).state; }
+    while (s.phase === 4 && log.length < 20) { const n = next('science', s, first); if (n.kind === 'fog') break; log.push(size(n)); s = advance('science', s, n, first).state; }
     expect([log, s.phase]).toEqual([[8, 8, 8, 8, 8, 8, 8, 1], 5]);
     expect(next('science', s, first).kind).toBe('fog');
     expect(toPhaseUp('science', s, first)).toBeNull();
@@ -59,14 +61,34 @@ describe('進み方', () => {
     const first = Object.fromEntries([...miss, 'e1-be-1'].map((id) => [id, false]));
     let s: PlaceState = { phase: 2, cleared: [], rematch: 0 };
     const log: number[] = [];
-    while (s.phase === 2) { const n = next('english', s, first); if (n.kind === 'fog') break; log.push(n.ids.length); if (n.kind === 'rematch') expect(n.ids).not.toContain('e1-be-1'); s = advance('english', s, n, first).state; }
-    expect([log, s.phase]).toEqual([[8, 8, 8, 8, 8, 8, 8, 1], 3]);
+    while (s.phase === 2) { const n = next('english', s, first); if (n.kind === 'fog') break; log.push(size(n)); if (n.kind === 'rematch') expect(n.ids).not.toContain('e1-be-1'); s = advance('english', s, n, first).state; }
+    expect([log, s.phase]).toEqual([[8, 8, 8, 8, 8, 8, 8, 5], 3]);
   });
   it('残りの表示', () => {
     expect(toPhaseUp('math', freshPlace(), record(9))).toEqual({ done: 0, total: 6 });
     expect(toPhaseUp('math', { phase: 1, cleared: setsOf('math', 1).map((x) => x.id), rematch: 1 }, record(9))).toEqual({ done: 7, total: 8 });
   });
   it('連続するほど、呼び名が大きくなる', () => expect([cheer(1), cheer(8), cheer(50)]).toEqual(['HACK!', 'LEGENDARY!', 'LEGENDARY!']));
+});
+
+describe('12個から8つを選ぶ', () => {
+  const pool = setsOf('math', 1)[0]!.problems.map((p) => p.id);
+  const rnd = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  it('重ならずに8つ。人によって中身がちがう', () => {
+    const picks = [11, 222, 3333, 44444, 555555].map((s) => pick(pool, {}, rnd(s)));
+    for (const x of picks) { expect(x).toHaveLength(SIZE); expect(new Set(x).size).toBe(SIZE); }
+    expect(new Set(picks.map((x) => [...x].sort().join())).size).toBeGreaterThan(1);
+    expect(new Set(picks.flat()).size).toBe(POOL);
+  });
+  it('前に開けられなかったものは、次に必ず出る。まだ見ていないものが、その次', () => {
+    for (let s = 1; s < 60; s++) {
+      const a = pick(pool, {}, rnd(s * 97)), wrong = a.slice(0, s % 9);
+      const mem = Object.fromEntries(a.map((id) => [id, update(undefined, !wrong.includes(id), 0)]));
+      const b = pick(pool, mem, rnd(s * 131));
+      for (const id of wrong) expect(b).toContain(id);
+      expect(b.filter((id) => !a.includes(id))).toHaveLength(Math.min(POOL - SIZE, SIZE - wrong.length));
+    }
+  });
 });
 
 describe('カプセル', () => {

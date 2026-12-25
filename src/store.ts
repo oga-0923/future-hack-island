@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { draw, item, PRICE, type Item } from './content/items';
 import type { Phase } from './content/types';
 import { dueList, update } from './engine/review';
-import { advance, exists, next, type Next } from './engine/run';
+import { advance, exists, next, pick, type Next } from './engine/run';
 import { emptySave, readSave, type PlaceId, type Save } from './save';
 
 export type { Look, PlaceId, Save } from './save';
@@ -106,7 +106,7 @@ export const useGame = create<State>((set, get) => ({
   startRun: (p) => {
     const s = get().save, step = next(p, s.places[p], s.first);
     if (step.kind === 'fog') return false;
-    set({ panel: { kind: 'run', place: p, ids: step.ids, step, seed: Date.now() % 100000 } });
+    set({ panel: { kind: 'run', place: p, ids: step.kind === 'set' ? pick(step.ids, s.mem, Math.random) : step.ids, step, seed: Date.now() % 100000 } });
     return true;
   },
   startEcho: () => {

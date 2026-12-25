@@ -14,7 +14,7 @@
 ## 作り
 - Vite + React 19 + React Three Fiber + zustand。TypeScript strict。
 - `src/content` 中身（places / phase1 / phase2 / phase3 / phase4 / later / items。`make.ts` は短く書く部品）／`src/engine` ルール（純粋関数）／`src/world` 3D（landmarks に育つ建物・飾り・火花）／`src/ui` 画面と音
-- セットを足すとき: `phase1〜4.ts` に、8つ1組で追加（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
+- セットを足すとき: `phase1〜4.ts` に8つ、`more1〜4.ts` に4つ、合わせて12個で1組。挑むときは `pick` が8つ選ぶ（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
 ## 動かし方
 - Node は `~/.local/node/bin`。`PATH=$HOME/.local/node/bin:$PATH npm run dev / test / build`

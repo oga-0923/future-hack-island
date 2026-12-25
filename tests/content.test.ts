@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PLACES } from '../src/content/places';
 import { READY, SETS, setsOf } from '../src/content/sets';
+import { POOL } from '../src/engine/run';
 import { correctText, judge, parseNumber } from '../src/engine/judge';
 
 const all = SETS.flatMap((s) => s.problems);
@@ -39,17 +40,31 @@ const CHECK: Record<string, number> = {
   'h2-mole-1': 1 * 2 + 16, 'h2-mole-2': 12 + 16 * 2, 'h2-mole-3': 36 / 18, 'h2-mole-4': 0.5 * 32, 'h2-mole-5': 22.4 * 2, 'h2-mole-6': 3 / 6, 'h2-mole-7': 4 / 2, 'h2-mole-8': (6 / 12) * 44,
   'h2-dna-2': (100 - 30 * 2) / 2, 'h2-dna-5': 90 / 3, 'h2-earth-2': (8 * 1e6) / 1e5, 'h2-earth-6': (360 / 7.2) * 900, 'h2-earth-7': 1.5e8 / 3e5,
   'h3-law-3': 8, 'h3-law-4': 20 + (30 - 20) + (50 - 30), 'h3-law-8': 8 * 5,
+  // 追加の4つ（9〜12）
+  'm1-sign-9': -8 + 3, 'm1-sign-10': (-2) ** 3, 'm1-sign-11': -18 / -3 + 2, 'm1-letter-10': (-3) ** 2 + 1, 'm1-equation-9': -4 + 9, 'm1-equation-10': (-13 - 3) / 4, 'm1-equation-11': (4 + 1) * 2, 'm1-equation-12': (3 + 6) / (5 - 4),
+  'm1-gear-9': 2 * -9, 'm1-gear-12': -12 / 4, 'm1-blueprint-10': 4 * 4 * 6, 'm1-blueprint-12': 90, 'm1-data-9': (6 + 8 + 10 + 8) / 4, 'm1-data-10': (5 + 9) / 2, 'm1-data-12': 300 / 500,
+  's1-light-9': 90 - 30, 's1-force-12': (10 / 5) * 2, 's1-matter-9': 0.8 * 50, 's1-solution-9': (15 / 300) * 100, 's1-solution-10': 200 * 0.05, 'g1-globe-11': (135 - 30) / 15, 'j1-frame-10': '私の/兄は/駅で/働く'.split('/').length,
+  'm2-pair-9': 8 / 4, 'm2-pair-10': (5 + 7) / 4, 'm2-pair-11': (11 + 1) / 4, 'm2-pair-12': (3800 - 3000) / (500 - 300), 'linear-10': 6 / 3, 'linear-11': 4 / 2,
+  'm2-angle-9': 48, 'm2-angle-10': 35 + 75, 'm2-angle-11': 360 - 80 - 95 - 110, 'm2-angle-12': 180 * 3, 'm2-twin-9': 180 / 3, 'ohm-9': 6 * 2, 'ohm-10': 40 * 50, 'ohm-11': 5 * 2, 'ohm-12': 1.2 - 0.5,
+  's2-atom-10': 2, 's2-mass-9': 7 + 4, 's2-mass-10': 4 / 4, 's2-mass-12': 80, 's2-sky-12': 1000 * 100, 'j2-classic-12': 8,
+  'm3-root-9': Math.sqrt(36) + Math.sqrt(4), 'm3-root-11': 5, 'm3-factor-12': 52 ** 2 - 48 ** 2, 'm3-quad-11': (6 - 4) / 2, 'm3-quad-12': ints(1, 50).find((x) => x * x === 5 * x + 14)!,
+  'm3-curve-9': 16 / 2, 'm3-curve-11': -18 / 9, 'm3-curve-12': ints(1, 50).find((x) => x * x === x + 6)!, 'm3-shadow-9': (6 * 6) / 4, 'm3-shadow-10': 35 * 2, 'm3-shadow-11': 48, 'm3-shadow-12': 4 ** 2,
+  'm3-tri-9': Math.hypot(8, 15), 'm3-tri-10': 3 * 2, 'm3-tri-11': Math.hypot(2, 3, 6), 's3-move-9': 24 / 3, 's3-energy-9': 5 * 2, 's3-energy-10': (30 / 100) * 100, 's3-gene-12': 46 / 2, 'j3-poem-9': 5 + 7 + 5,
+  'h1-form-10': 7 ** 2 - 2 * 10, 'h1-logic-10': ints(1, 20).filter((x) => x % 3 !== 0).length, 'h1-ineq-11': Math.abs(-7) + Math.abs(2), 'h1-ineq-12': Math.max(...ints(-9, 20).filter((x) => 2 * x + 3 < 12)),
+  'h1-parab-10': Math.min(...ints(-9, 9).map((x) => x * x + 4 * x + 7)), 'h1-parab-11': 1 - 4 < 0 ? 0 : 1, 'h1-trig-9': 10 * Math.cos(Math.PI / 3), 'h1-trig-11': 20 * Math.tan(Math.PI / 4), 'h1-trig-12': 0.5 * 10 * 4 * Math.sin(Math.PI / 6),
+  'h1-count-9': 6 * 5, 'h1-count-10': (6 * 5) / 2, 'h1-count-11': 4 * 3, 'h2-speed-9': 10 + 2 * 4, 'h2-speed-10': 0.5 * 9.8, 'h2-speed-12': 20 - 8, 'h2-force-9': 1000 * 2, 'h2-force-11': 3 * 9.8,
+  'h2-mole-9': 12 + 4, 'h2-mole-10': 11.2 / 22.4, 'h2-mole-11': 88 / 44, 'h2-dna-10': 4 ** 3, 'h2-earth-12': 45000 / 900, 'h3-law-12': ((105 - 100) / 100) * 100,
   'linear-2': -2 * 3 + 5, 'linear-4': (9 - 3) / (4 - 1), 'linear-5': 3 - 2, 'linear-6': (40 - 10) / 3, 'linear-7': (7 - 1) / (1 + 2), 'linear-8': (1000 - 400) / (35 - 20),
   'ohm-2': 6 / 20, 'ohm-3': 15 * 0.4, 'ohm-5': 6 / 30, 'ohm-6': 6 / 10 + 6 / 30, 'ohm-7': 500 / 100, 'ohm-8': 1 / (1 / 20 + 1 / 30), 'market-6': 40 - 20, 'argument-5': '私は/昨日/図書館で/本を/借りた'.split('/').length,
 };
 
 describe('ロックの中身', () => {
-  it('Phase 1〜4 は、5か所それぞれに6セット。1セットは必ず8つ', () => {
+  it('Phase 1〜4 は、5か所それぞれに6セット。1セットは必ず12個', () => {
     for (const p of PLACES) for (const ph of [1, 2, 3, 4] as const) expect(setsOf(p.id, ph), `${p.id} ${ph}`).toHaveLength(6);
     expect(setsOf('math', 2).map((s) => s.id)).toEqual(['m2-expr', 'm2-pair', 'linear', 'm2-angle', 'm2-twin', 'm2-chance']);
     expect(setsOf('social', 3).map((s) => s.id)).toEqual(['g3-wars', 'g3-postwar', 'g3-rights', 'g3-gov', 'market', 'g3-world']);
     for (const s of SETS) {
-      expect(s.problems, s.id).toHaveLength(8);
+      expect(s.problems, s.id).toHaveLength(POOL);
       expect(s.rules, s.id).toHaveLength(3);
     }
     expect(READY).toEqual({ 1: true, 2: true, 3: true, 4: true, 5: false });
@@ -57,6 +72,8 @@ describe('ロックの中身', () => {
   it('IDが重ならず、理由が書いてある', () => {
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
     expect(new Set(SETS.map((s) => s.code)).size).toBe(SETS.length);
+    // 同じセットの中で、同じ問いが出ない
+    for (const x of SETS) expect(new Set(x.problems.map((p) => p.q)).size, x.id).toBe(POOL);
     for (const p of all) expect(p.why.length, p.id).toBeGreaterThan(3);
   });
   it('選択肢は4つで重ならず、合うのは1つ', () => {

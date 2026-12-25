@@ -146,16 +146,16 @@ function Lock({ p, seed, gold, combo, rules, onAnswer, onNext, last }: { p: Prob
 
 /** あと少しで開くところ */
 function Near({ run, open: n, total }: { run: RunPanel; open: number; total: number }) {
-  const { open } = useGame();
+  const { open, startRun } = useGame();
   const rest = total - n;
   return (
     <div className="run end near" style={{ '--c': place(run.place).color } as React.CSSProperties}>
       <div className="end-box">
         <p className="ratio"><b>{n}</b> / {total}</p>
         <h2>{rest === 1 ? 'あと、ひとつ！' : rest <= 3 ? `あと${rest}つで、開く。` : '仕掛けの形が、見えてきた。'}</h2>
-        <p>{total}つ全部を1回で開けると、扉が動く。いま見た鍵は、もう知っている鍵だ。</p>
+        <p>{total}つ全部を1回で開けると、扉が動く。閉じていたロックは、次もかならず現れる。ほかは、入れかわるかもしれない。</p>
         <div className="row">
-          <button className="main" autoFocus onClick={() => open({ ...run, seed: run.seed + 7919 })}>もう一度いく</button>
+          <button className="main" autoFocus onClick={() => (run.step ? startRun(run.place) : open({ ...run, seed: run.seed + 7919 }))}>もう一度いく</button>
           <button className="ghost" onClick={() => open(null)}>いったん離れる</button>
         </div>
       </div>

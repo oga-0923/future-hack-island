@@ -1,4 +1,8 @@
 import { LATER } from './later';
+import { MORE1 } from './more1';
+import { MORE2 } from './more2';
+import { MORE3 } from './more3';
+import { MORE4 } from './more4';
 import { PHASE1 } from './phase1';
 import { PHASE2 } from './phase2';
 import { PHASE3 } from './phase3';
@@ -16,7 +20,10 @@ const ORDER2 = [
 const pool2 = [...PHASE2, ...LATER.filter((s) => s.phase === 2)].sort((a, b) => ORDER2.indexOf(a.id) - ORDER2.indexOf(b.id));
 /** Phase 3 の市場（経済）は、憲法と政治のあと、国際社会の前に入れる */
 const pool3 = PHASE3.flatMap((s) => (s.id === 'g3-world' ? [...LATER.filter((x) => x.phase === 3), s] : [s]));
-export const SETS: LockSet[] = [...PHASE1, ...LATER.filter((s) => s.phase === 1), ...pool2, ...pool3, ...PHASE4];
+const MORE = { ...MORE1, ...MORE2, ...MORE3, ...MORE4 };
+/** はじめの8つに、追加の4つを足して12個にする（IDは続き番号） */
+const grow = (s: LockSet): LockSet => ({ ...s, problems: [...s.problems, ...(MORE[s.id] ?? []).map((p, i) => ({ ...p, id: `${s.id}-${s.problems.length + i + 1}` }) as Problem)] });
+export const SETS: LockSet[] = [...PHASE1, ...LATER.filter((s) => s.phase === 1), ...pool2, ...pool3, ...PHASE4].map(grow);
 /** すべてのセットがそろっている Phase。そろうまで、その先の PHASE UP は起きない */
 export const READY: Record<Phase, boolean> = { 1: true, 2: true, 3: true, 4: true, 5: false };
 
