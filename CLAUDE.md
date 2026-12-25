@@ -25,6 +25,9 @@
 - 開発者画面: `dev.html` と `src/dev`（`npm run dev` → `/dev.html`、ビルドは `npm run build:dev` → `dist-dev`）。完成した記録は `full.ts`、全画面の一覧は `screens.ts`。**画面や Panel の種類を足したら `screens.ts` にも1行足す**（`tests/dev.test.ts` が抜けを知らせる）。保存先は `future-hack-island-dev` で、ふつうの記録とは別。公開用の `npm run build` には入らない
 
 ## 公開のしかた
+- GitHub Pages: ユーザー画面 `https://oga-0923.github.io/future-hack-island/`、開発者画面 `…/dev/`。`main` に push すると `.github/workflows/pages.yml` が検査とビルドをして、両方を出す（**push = 公開**）。手元で同じ形を作るのは `npm run build:site` → `site/`
+
+### AMITOA のHPにも載せるとき（まだ載せていない）
 公開先は AMITOA のHPの下（`https://oga-0923.github.io/amitoa-website/hack-island/`）。HPは push するとすぐ公開される。
 1. `npm run licenses`（部品を変えたとき）→ `npm test` → `npm run build`
 2. `git clone https://github.com/oga-0923/amitoa-website.git` を作業用の場所に作り、`node scripts/homepage.mjs <そのフォルダ>`

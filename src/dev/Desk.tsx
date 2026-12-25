@@ -9,8 +9,8 @@ import { BASES, meters, type Base } from './full';
 import { Game, type Api } from './Game';
 import { SCREENS } from './screens';
 
-/** パソコンの中では、窓の大きさを変えて見られる。リンク版では、窓の中に窓を作れない（?flat で、その形を試せる） */
-const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('flat');
+/** パソコンの中と GitHub Pages では、窓の大きさを変えて見られる。claude.ai のリンク版では、窓の中に窓を作れない（?flat で、その形を試せる） */
+const FRAMES = ['localhost', '127.0.0.1', 'oga-0923.github.io'].includes(location.hostname) && !location.search.includes('flat');
 const SIZES = { full: ['画面いっぱい', 0, 0], phone: ['スマホ', 390, 844], small: ['小さいスマホ', 375, 667], wide: ['スマホ横', 844, 390], tablet: ['タブレット', 820, 1180], pc: ['パソコン', 1280, 800] } as const;
 type Size = keyof typeof SIZES;
 type Mark = { s: '' | 'ok' | 'fix'; memo: string };
@@ -26,7 +26,7 @@ export function Desk() {
   const frame = useRef<HTMLIFrameElement>(null), stop = useRef(false), stage = useRef<HTMLDivElement>(null), [fit, setFit] = useState(1);
   const api = async (): Promise<Api> => {
     for (;;) {
-      const w = (LOCAL ? frame.current?.contentWindow : window) as { __dev?: Api } | null | undefined;
+      const w = (FRAMES ? frame.current?.contentWindow : window) as { __dev?: Api } | null | undefined;
       if (w?.__dev) return w.__dev;
       await wait(60);
     }
@@ -111,11 +111,11 @@ export function Desk() {
               <button onClick={() => void show(cur)}>もう一度</button>
             </>
           ) : <b className="free">自由に遊べます（状態: {BASES[base]}）</b>}
-          {LOCAL && <select id="dev-size" aria-label="画面の大きさ" value={size} onChange={(e) => setSize(e.target.value as Size)}>{Object.entries(SIZES).map(([k, [n, a, b]]) => <option key={k} value={k}>{n}{a ? ` ${a}×${b}` : ''}</option>)}</select>}
+          {FRAMES && <select id="dev-size" aria-label="画面の大きさ" value={size} onChange={(e) => setSize(e.target.value as Size)}>{Object.entries(SIZES).map(([k, [n, a, b]]) => <option key={k} value={k}>{n}{a ? ` ${a}×${b}` : ''}</option>)}</select>}
         </div>
         {errs[cur] && <p className="derr" role="alert">{errs[cur]}</p>}
         <div className="stage" ref={stage}>
-          {LOCAL ? <iframe ref={frame} title="ゲーム" src={`${location.pathname}?game`} style={w ? { width: w, height: h, transform: `translate(-50%, -50%) scale(${fit})`, left: '50%', top: '50%' } : { width: '100%', height: '100%' }} /> : <Game />}
+          {FRAMES ? <iframe ref={frame} title="ゲーム" src={`${location.pathname}?game`} style={w ? { width: w, height: h, transform: `translate(-50%, -50%) scale(${fit})`, left: '50%', top: '50%' } : { width: '100%', height: '100%' }} /> : <Game />}
         </div>
       </main>
     </div>

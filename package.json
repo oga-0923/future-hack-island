@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:dev": "tsc --noEmit && vite build -c vite.dev.config.ts",
+    "build:site": "npm run build && npm run build:dev && node scripts/site.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "licenses": "node scripts/licenses.mjs"

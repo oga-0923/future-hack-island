@@ -7,6 +7,8 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => 
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url), font = u.host === 'fonts.gstatic.com' || u.host === 'fonts.googleapis.com';
   if (e.request.method !== 'GET' || (!font && !u.href.startsWith(self.registration.scope))) return;
+  // 開発者画面は、いつも新しいものを見せる。ここで扱うと、ゲーム側の保存を片づけてしまう
+  if (u.href.startsWith(`${self.registration.scope}dev/`)) return;
   e.respondWith(
     caches.open(NAME).then(async (c) => {
       const old = await c.match(e.request);
