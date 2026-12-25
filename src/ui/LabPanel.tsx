@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { subject } from '../content/subjects';
-import type { SubjectId } from '../content/types';
+import { place } from '../content/places';
 import { ARGUMENT, argumentOk, current, demand, ENGLISH, LINEAR, linearOk, MARKET, marketOk, OHM, ohmOk, OHMS, ROUNDS, supply, VOLTS } from '../engine/labs';
 import { shuffle } from '../engine/judge';
-import { freshLab, useGame, type LabState } from '../store';
+import { freshLab, useGame, type LabState, type PlaceId } from '../store';
+import { AREA } from '../world/layout';
 import { play } from './sound';
 
 const sign = (n: number) => String(n).replace('-', '−');
@@ -34,7 +34,7 @@ function Pick<T extends string | number>({ label, items, value, onPick, show, co
 }
 
 /** 体験の結果を、住人のひと言で返す */
-function check(id: SubjectId, l: LabState): { ok: boolean; text: string } {
+function check(id: PlaceId, l: LabState): { ok: boolean; text: string } {
   const i = l.round;
   if (id === 'math') {
     if (linearOk(i, l.a, l.b)) return { ok: true, text: `y = ${coef(l.a)}x ${l.b < 0 ? '−' : '+'} ${Math.abs(l.b)}。2点を通る光は、これ1本だけだ。` };
@@ -65,17 +65,18 @@ function check(id: SubjectId, l: LabState): { ok: boolean; text: string } {
   return { ok: false, text: to ? `Tower ${to} へ行っちゃった。文は通じてる。ただ、ねらいの塔とちがう。` : r.slots.map((s, k) => s[picks[k]!]!.note).find(Boolean) ?? 'その条件に合う塔がない。2つの条件を見直してみよう。' };
 }
 
-export function LabPanel({ id }: { id: SubjectId }) {
-  const { lab, setLab, open, finishLab } = useGame();
+export function LabPanel({ id }: { id: PlaceId }) {
+  const { lab, setLab, open, boot, burst } = useGame();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const s = subject(id), i = lab.round;
+  const s = place(id), i = lab.round, [ax, az] = AREA[id];
   const set = (p: Partial<LabState>) => {
     setMsg(null);
     setLab({ ...p, result: 'none', flight: null });
   };
   const run = () => {
     const r = check(id, lab);
-    play(r.ok ? 'ok' : 'ng');
+    play(r.ok ? { combo: i + 2 } : 'ng');
+    if (r.ok) burst([ax, 4, az], 0.7 + i * 0.25, s.color);
     setMsg(r);
     const e = ENGLISH[i]!;
     const full = e.slots.every((_, k) => lab.picks[k] !== null);
@@ -85,14 +86,15 @@ export function LabPanel({ id }: { id: SubjectId }) {
     setMsg(null);
     if (i + 1 < ROUNDS) return useGame.setState({ lab: freshLab(i + 1) });
     play('restore');
-    finishLab(id);
+    burst([ax, 5, az], 1.5, '#ffd84d');
+    boot(id);
   };
   const say = { math: LINEAR, science: OHM, social: MARKET, japanese: ARGUMENT, english: ENGLISH }[id][i]!.say;
   const locked = msg?.ok ?? false;
   return (
-    <section className="sheet lab" style={{ '--c': s.color } as React.CSSProperties} aria-label={`${s.place}の装置`}>
+    <section className="sheet lab" style={{ '--c': s.color } as React.CSSProperties} aria-label={`${s.name}の装置`}>
       <header>
-        <span className="tag">{s.place}</span>
+        <span className="tag">{s.name}</span>
         <span className="dots" aria-label={`${i + 1}段階目、全${ROUNDS}段階`}>{Array.from({ length: ROUNDS }, (_, k) => <i key={k} className={k < i ? 'done' : k === i ? 'now' : ''} />)}</span>
         <button className="ghost" onClick={() => open(null)}>島に戻る</button>
       </header>
@@ -132,7 +134,7 @@ export function LabPanel({ id }: { id: SubjectId }) {
         })()}
       </div>
       <div role="status">{msg && <p className={`result ${msg.ok ? 'ok' : 'ng'}`}>{msg.text}</p>}</div>
-      <footer>{locked ? <button className="main" onClick={next}>{i + 1 < ROUNDS ? '次の段階へ' : '仕組みをまとめる'}</button> : <button className="main" onClick={run}>試す</button>}</footer>
+      <footer>{locked ? <button className="main" onClick={next}>{i + 1 < ROUNDS ? '次の段階へ' : '起動する'}</button> : <button className="main" onClick={run}>試す</button>}</footer>
     </section>
   );
 }

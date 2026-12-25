@@ -1,37 +1,26 @@
 import { create } from 'zustand';
-import { SUBJECTS } from './content/subjects';
-import type { SubjectId } from './content/types';
-import { problem, UNITS } from './content/units';
-import { update, type Confidence, type Memory } from './engine/review';
+import { draw, item, PRICE, type Item } from './content/items';
+import type { Phase } from './content/types';
+import { dueList, update } from './engine/review';
+import { advance, exists, next, type Next } from './engine/run';
+import { emptySave, readSave, type PlaceId, type Save } from './save';
 
-export interface Look {
-  skin: string;
-  hair: string;
-  hairColor: string;
-  top: string;
-  bottom: string;
-  extra: string;
-}
-/** 端末に残すもの。名前・学校・位置は聞かない（ニックネームは任意で、端末の中だけ） */
-export interface Save {
-  v: 1;
-  started: boolean;
-  nickname: string;
-  look: Look;
-  /** 体験を終えた単元 */
-  labs: Record<string, boolean>;
-  /** 体験をとばした、またはまとめまで進んだ単元 */
-  opened: Record<string, boolean>;
-  met: Record<string, boolean>;
-  mem: Record<string, Memory>;
-  settings: { sound: boolean; quality: 'high' | 'low'; restNotice: boolean };
+export type { Look, PlaceId, Save } from './save';
+
+/** CLEAR の結果。演出はこれを見て動く */
+export interface Win {
+  bits: number;
+  lucky: boolean;
+  item: Item | null;
+  up: { from: Phase; to: Phase } | null;
 }
 export type Panel =
-  | { kind: 'title' } | { kind: 'avatar' } | { kind: 'map' } | { kind: 'note' } | { kind: 'settings' }
-  | { kind: 'talk'; who: SubjectId | 'guide' }
-  | { kind: 'lab'; subject: SubjectId }
-  | { kind: 'summary'; subject: SubjectId }
-  | { kind: 'quiz'; ids: string[]; title: string; subject: SubjectId | null };
+  | { kind: 'title' } | { kind: 'avatar' } | { kind: 'map' } | { kind: 'items' } | { kind: 'settings' } | { kind: 'about' }
+  | { kind: 'talk'; who: PlaceId | 'guide'; fresh?: boolean }
+  | { kind: 'lab'; place: PlaceId }
+  /** ロックに挑む。step が null なら、島に戻ってきた残響 */
+  | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
+  | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
 /** 装置のいまの状態。3Dと操作パネルの両方が見る */
 export interface LabState {
@@ -41,30 +30,21 @@ export interface LabState {
   price: number;
   evidence: string | null; reason: string | null;
   picks: (number | null)[];
-  /** ドローンの行き先 */
   flight: 'A' | 'B' | 'C' | null;
-  /** 試した結果 */
   result: 'none' | 'ok' | 'ng';
 }
 export const freshLab = (round = 0): LabState => ({
   round, a: 0, b: 1, volt: round === 0 ? 2 : round === 1 ? 8 : 12, ohm: round === 0 ? 20 : 10, price: 100, evidence: null, reason: null, picks: [null, null], flight: null, result: 'none',
 });
+/** 3Dの火花。n が変わるたびに1回はじける */
+export interface Fx {
+  n: number;
+  at: [number, number, number];
+  power: number;
+  color: string;
+}
 
 const KEY = 'future-hack-island';
-const emptySave = (): Save => ({
-  v: 1, started: false, nickname: '', look: { skin: '#f0c7a0', hair: 'short', hairColor: '#2f2622', top: '#f2f4f8', bottom: '#2b3a55', extra: 'none' },
-  labs: {}, opened: {}, met: {}, mem: {}, settings: { sound: true, quality: 'high', restNotice: true },
-});
-export function readSave(raw: string | null): Save {
-  try {
-    const d = JSON.parse(raw ?? 'null') as Partial<Save> | null;
-    if (d?.v !== 1) return emptySave();
-    const e = emptySave();
-    return { ...e, ...d, look: { ...e.look, ...d.look }, settings: { ...e.settings, ...d.settings } };
-  } catch {
-    return emptySave();
-  }
-}
 const load = (): Save => {
   try {
     return readSave(localStorage.getItem(KEY));
@@ -77,16 +57,25 @@ interface State {
   save: Save;
   panel: Panel | null;
   lab: LabState;
-  /** 近くにいる人 */
-  near: SubjectId | 'guide' | null;
-  /** 地図からの移動 */
-  warp: SubjectId | 'guide' | null;
+  near: PlaceId | 'guide' | null;
+  warp: PlaceId | 'guide' | null;
+  fx: Fx;
+  /** 場所に入ったときに出す名前 */
+  banner: { n: number; id: PlaceId } | null;
   open(p: Panel | null): void;
   patch(f: (s: Save) => Partial<Save>): void;
   setLab(p: Partial<LabState>): void;
-  startLab(s: SubjectId): void;
-  finishLab(s: SubjectId): void;
-  answer(id: string, ok: boolean, c: Confidence): void;
+  startLab(p: PlaceId): void;
+  /** 装置が動いた */
+  boot(p: PlaceId): void;
+  /** 次のロックへ。用意がなければ false */
+  startRun(p: PlaceId): boolean;
+  startEcho(): void;
+  answer(id: string, ok: boolean): void;
+  /** 全部開けた */
+  win(p: PlaceId, step: Next | null, lucky: boolean): Win;
+  buy(id: string): boolean;
+  burst(at: [number, number, number], power: number, color: string): void;
   reset(): void;
 }
 export const useGame = create<State>((set, get) => ({
@@ -95,6 +84,8 @@ export const useGame = create<State>((set, get) => ({
   lab: freshLab(),
   near: null,
   warp: null,
+  fx: { n: 0, at: [0, 0, 0], power: 0, color: '#fff' },
+  banner: null,
   open: (panel) => set({ panel }),
   patch: (f) => {
     const save = { ...get().save, ...f(get().save) };
@@ -106,25 +97,49 @@ export const useGame = create<State>((set, get) => ({
     }
   },
   setLab: (p) => set({ lab: { ...get().lab, ...p } }),
-  startLab: (subject) => set({ lab: freshLab(), panel: { kind: 'lab', subject } }),
-  finishLab: (s) => {
-    const id = SUBJECTS.find((x) => x.id === s)!.unitId;
-    get().patch((v) => ({ labs: { ...v.labs, [id]: true }, opened: { ...v.opened, [id]: true } }));
-    set({ panel: { kind: 'summary', subject: s } });
+  boot: (p) => {
+    const fresh = !get().save.booted[p];
+    get().patch((v) => ({ booted: { ...v.booted, [p]: true } }));
+    set({ panel: fresh ? { kind: 'talk', who: p, fresh } : null });
   },
-  answer: (id, ok, c) => {
-    if (problem(id)) get().patch((v) => ({ mem: { ...v.mem, [id]: update(v.mem[id], ok, c, Date.now()) } }));
+  startLab: (place) => set({ lab: freshLab(), panel: { kind: 'lab', place } }),
+  startRun: (p) => {
+    const s = get().save, step = next(p, s.places[p], s.first);
+    if (step.kind === 'fog') return false;
+    set({ panel: { kind: 'run', place: p, ids: step.ids, step, seed: Date.now() % 100000 } });
+    return true;
   },
+  startEcho: () => {
+    const ids = dueList(get().save.mem, Date.now(), 3).filter(exists);
+    if (ids.length) set({ panel: { kind: 'run', place: 'math', ids, step: null, seed: Date.now() % 100000 } });
+  },
+  answer: (id, ok) => {
+    if (!exists(id)) return;
+    get().patch((v) => ({ mem: { ...v.mem, [id]: update(v.mem[id], ok, Date.now()) }, first: id in v.first ? v.first : { ...v.first, [id]: ok } }));
+  },
+  win: (p, step, lucky) => {
+    const s = get().save;
+    if (!step || step.kind === 'fog') {
+      const bits = 30;
+      get().patch((v) => ({ bits: v.bits + bits }));
+      return { bits, lucky: false, item: null, up: null };
+    }
+    const r = advance(p, s.places[p], step, s.first);
+    const got = draw(s.items, Math.random);
+    // 量は毎回少しゆれる。金のロックを開けていれば増える
+    const bits = 40 + Math.floor(Math.random() * 31) + (lucky ? 50 : 0) + (r.up ? 200 : 0) + (got ? 0 : 60);
+    get().patch((v) => ({ bits: v.bits + bits, clears: v.clears + 1, items: got ? [...v.items, got.id] : v.items, places: { ...v.places, [p]: r.state } }));
+    return { bits, lucky, item: got, up: r.up ? { from: s.places[p].phase, to: r.state.phase } : null };
+  },
+  buy: (id) => {
+    const i = item(id), s = get().save;
+    if (!i || s.items.includes(id) || s.bits < PRICE[i.rarity]) return false;
+    get().patch((v) => ({ bits: v.bits - PRICE[i.rarity], items: [...v.items, id] }));
+    return true;
+  },
+  burst: (at, power, color) => set({ fx: { n: get().fx.n + 1, at, power, color } }),
   reset: () => {
     get().patch(emptySave);
     set({ panel: { kind: 'title' }, lab: freshLab(), near: null });
   },
 }));
-
-/** 単元の進み具合（0〜1）。体験が3割、問題が7割 */
-export function progress(save: Save, unitId: string): number {
-  const u = UNITS.find((x) => x.id === unitId);
-  if (!u) return 0;
-  const ok = u.problems.filter((p) => save.mem[p.id]?.ok).length;
-  return (save.labs[unitId] ? 0.3 : 0) + (ok / u.problems.length) * 0.7;
-}

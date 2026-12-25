@@ -1,11 +1,14 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { GUIDE, SUBJECTS } from '../content/subjects';
-import { useGame } from '../store';
+import { GUIDE, PLACES } from '../content/places';
+import { problem, setsOf } from '../content/sets';
+import { dueList } from '../engine/review';
+import { useGame, type Panel, type PlaceId } from '../store';
 import { DEVICES } from './devices';
 import { control } from './control';
 import { AREA, CENTER, RADIUS, resolve, scatter, STAND, type Spot } from './layout';
+import { ECHO_AT, Echoes, Fireworks, Lamps, Landmark, Plaza } from './landmarks';
 import { Ball, Box, Label, leafy, Pole, toon } from './parts';
 import { Person } from './person';
 
@@ -15,6 +18,9 @@ const SKY: Record<Time, { sky: string; sea: string; sun: string; sunI: number; h
   evening: { sky: '#f6b48c', sea: '#4c86ad', sun: '#ffb877', sunI: 2, hemi: '#ffdcc4', hemiI: 1.15 },
   night: { sky: '#1b2b52', sea: '#1d4270', sun: '#a9c0ff', sunI: 1.25, hemi: '#7f97d6', hemiI: 1.35 },
 };
+
+/** 1つの場所に寄って見る画面なら、その場所 */
+const FOCUS = (p: Panel | null): PlaceId | null => (p && (p.kind === 'lab' || p.kind === 'phaseup' || (p.kind === 'run' && p.step)) ? p.place : null);
 
 function Instances({ items, geo, color, y, size, vary = 0.35, tree = false }: { tree?: boolean; items: [number, number, number][]; geo: THREE.BufferGeometry; color: string; y: number; size: number; vary?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -54,18 +60,18 @@ function Ground({ onWalk }: { onWalk: (x: number, z: number) => void }) {
     const ext = (r: number, depth: number) => new THREE.ExtrudeGeometry(ring(r, 0), { depth, bevelEnabled: false });
     return { grass: ext(RADIUS, 0.7), sand: ext(RADIUS + 2.3, 0.5) };
   }, []);
-  const labOn = useGame((s) => s.panel?.kind === 'lab' || s.panel?.kind === 'summary');
+  const labOn = useGame((s) => FOCUS(s.panel) !== null);
   // 装置を見るとき、手前で視界をふさぐ木はかくす
   const [far, front] = useMemo(() => {
     const blocks = ([x, z]: [number, number, number]) => Object.values(AREA).some(([ax, az]) => Math.abs(x - ax) < 9 && z > az && z < az + 24);
     return [trees.filter((t) => !blocks(t)), trees.filter(blocks)];
   }, [trees]);
-  const allDone = SUBJECTS.every((s) => save.labs[s.unitId]);
+  const allDone = PLACES.every((p) => save.booted[p.id]);
   return (
     <group>
       <group position={[CENTER[0], 0, CENTER[1]]} rotation-x={-Math.PI / 2}>
         <mesh geometry={land.grass} material={toon('#86c56a')} position-z={-0.7} receiveShadow
-          onClick={(e) => { if (e.delta < 8) { e.stopPropagation(); onWalk(e.point.x, e.point.z); } }} />
+          onClick={(e) => { if (e.delta < 8 && !useGame.getState().panel) { e.stopPropagation(); onWalk(e.point.x, e.point.z); } }} />
         <mesh geometry={land.sand} material={toon('#f0dcae')} position-z={-0.95} receiveShadow />
       </group>
       {/* 道と広場 */}
@@ -83,8 +89,8 @@ function Ground({ onWalk }: { onWalk: (x: number, z: number) => void }) {
       {/* 中央の塔: 5本の柱が、直した研究所の色に光る */}
       <group position={[0, 0, -3]}>
         <Pole c="#d8d3c8" r={1.75} r2={2} h={0.4} at={[0, 0.2, 0]} seg={32} />
-        {SUBJECTS.map((s, i) => {
-          const a = (i / 5) * Math.PI * 2 + Math.PI / 2, on = !!save.labs[s.unitId];
+        {PLACES.map((s, i) => {
+          const a = (i / 5) * Math.PI * 2 + Math.PI / 2, on = !!save.booted[s.id];
           return <group key={s.id} position={[Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2]}><Pole c="#f3f0e8" r={0.13} h={1.5} at={[0, 1.05, 0]} /><Ball c={on ? s.color : '#8d97a3'} glow={on ? 0.8 : 0} r={0.21} at={[0, 1.92, 0]} /></group>;
         })}
         <Core on={allDone} />
@@ -124,7 +130,7 @@ function Sea({ color }: { color: string }) {
   useFrame(({ clock }) => ref.current?.children.forEach((c, i) => c.scale.setScalar(1 + Math.sin(clock.elapsedTime * 0.7 + i * 2) * 0.012)));
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.72}><planeGeometry args={[400, 400]} /><meshBasicMaterial color={color} /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.72}><planeGeometry args={[900, 900]} /><meshBasicMaterial color={color} /></mesh>
       <group ref={ref} position={[CENTER[0], -0.7, CENTER[1]]}>
         {[1.2, 3].map((d, i) => <mesh key={d} rotation-x={-Math.PI / 2}><ringGeometry args={[RADIUS + 2 + d, RADIUS + 2.35 + d, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.4 - i * 0.18} depthWrite={false} /></mesh>)}
       </group>
@@ -134,24 +140,47 @@ function Sea({ color }: { color: string }) {
 
 function Areas() {
   const { save, panel, lab, near } = useGame();
-  const labOf = panel?.kind === 'lab' ? panel.subject : null;
-  const focus = panel?.kind === 'lab' || panel?.kind === 'summary' ? panel.subject : null;
+  const focus = FOCUS(panel);
+  const map = panel?.kind === 'map';
+  const tall = useThree((s) => s.size.width / s.size.height < 0.95);
   return (
     <>
-      {SUBJECTS.map((s) => {
-        const Device = DEVICES[s.id], [x, z] = AREA[s.id], done = !!save.labs[s.unitId];
+      {PLACES.map((p) => {
+        const Device = DEVICES[p.id], [x, z] = AREA[p.id], done = !!save.booted[p.id], st = save.places[p.id];
+        const total = setsOf(p.id, st.phase).length, lit = setsOf(p.id, st.phase).filter((s) => st.cleared.includes(s.id)).length;
+        // PHASE UP の演出では、変わる瞬間まで前の姿を見せる
+        const lv = panel?.kind === 'phaseup' && panel.place === p.id ? panel.from : st.phase;
         return (
-          <group key={s.id} position={[x, 0, z - 1.4]} visible={!focus || focus === s.id || AREA[focus][1] > z}>
-            <Device lab={labOf === s.id ? lab : null} done={done} color={s.color} />
-            {/* 直ると灯る街灯 */}
-            {[-6.3, 6.3].map((lx) => <group key={lx} position={[lx, 0, 3.4]}><Pole c="#3a4658" r={0.07} h={2.2} at={[0, 1.1, 0]} /><Ball c={done ? '#ffe9a6' : '#8d97a3'} glow={done ? 0.8 : 0} r={0.21} at={[0, 2.3, 0]} /></group>)}
+          <group key={p.id} position={[x, 0, z - 1.4]} visible={!focus || focus === p.id || AREA[focus][1] > z}>
+            <Device lab={panel?.kind === 'lab' && focus === p.id ? lab : null} done={done} color={p.color} />
+            <Landmark id={p.id} lv={lv} on={done} color={p.color} />
+            {done && <Lamps total={total} lit={lit} color={p.color} />}
+            {map && !save.found[p.id] && <Mist />}
+            {map && (
+              <group onClick={(e) => { e.stopPropagation(); if (save.found[p.id]) useGame.setState({ warp: p.id, panel: null }); }}>
+                <Label text={save.found[p.id] ? p.name : '？？？'} at={[0, 8.4, 0]} h={tall ? 3 : 2.1} bg={save.found[p.id] ? p.color : '#16243a'} front />
+              </group>
+            )}
           </group>
         );
       })}
-      {([...SUBJECTS.map((s) => [s.id, s.resident, s.color]), ['guide', GUIDE, '#26364f']] as [Spot, typeof GUIDE, string][]).map(([id, r, c]) => (
-        <Resident key={id} id={id} look={r.look} name={r.name} color={c} near={near === id} hide={focus !== null} away={focus !== null && focus !== id} />
+      {([...PLACES.map((p) => [p.id, p.resident, p.color]), ['guide', GUIDE, '#26364f']] as [Spot, typeof GUIDE, string][]).map(([id, r, c]) => (
+        <Resident key={id} id={id} look={r.look} name={r.name} color={c} near={near === id} hide={focus !== null || map} away={focus !== null && focus !== id} />
       ))}
     </>
+  );
+}
+/** 全体マップで、まだ行っていない場所をおおう霧 */
+function Mist() {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => ref.current!.children.forEach((c, i) => (c.position.x = c.userData.x + Math.sin(clock.elapsedTime * 0.4 + i) * 0.5)));
+  return (
+    <group ref={ref}>
+      {Array.from({ length: 13 }, (_, i) => {
+        const a = i * 2.4, r = Math.sqrt(i / 13) * 6.4, x = Math.cos(a) * r;
+        return <mesh key={i} userData={{ x }} position={[x, 2.4 + (i % 3) * 1.1, Math.sin(a) * r]} scale={[3.3, 2.3, 3.1]}><sphereGeometry args={[1, 16, 12]} /><meshBasicMaterial color={i % 2 ? '#ffffff' : '#e4ecf6'} transparent opacity={0.94} /></mesh>;
+      })}
+    </group>
   );
 }
 function Resident({ id, look, name, color, near, hide, away }: { away: boolean; id: Spot; look: typeof GUIDE.look; name: string; color: string; near: boolean; hide: boolean }) {
@@ -181,10 +210,18 @@ function Resident({ id, look, name, color, near, hide, away }: { away: boolean; 
   );
 }
 
+/** 島に浮かぶ残響の数（3つの束まで） */
+export const echoCount = (mem: Parameters<typeof dueList>[0]): number => Math.min(3, Math.ceil(dueList(mem, Date.now(), 9).length / 3));
+
 const SPEED = 5.2;
 const NEAR = 2.3;
 function Player() {
   const look = useGame((s) => s.save.look);
+  const zone = useRef<PlaceId | null>(null);
+  const echo = useRef(0);
+  const armed = useRef(true);
+  const due = useGame((s) => echoCount(s.save.mem));
+  useEffect(() => { echo.current = due; }, [due]);
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const walking = useRef(false);
@@ -225,7 +262,24 @@ function Player() {
     group.current!.position.copy(control.pos);
     const diff = ((control.ry - inner.current!.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     inner.current!.rotation.y += diff * Math.min(1, dt * 14);
-    group.current!.visible = g.panel?.kind !== 'lab' && g.panel?.kind !== 'summary';
+    group.current!.visible = !FOCUS(g.panel);
+    // 場所に入ったら、名前を出して地図に記録する
+    const here = PLACES.find((p) => Math.hypot(control.pos.x - AREA[p.id][0], control.pos.z - AREA[p.id][1]) < 8.2)?.id ?? null;
+    if (here !== zone.current) {
+      zone.current = here;
+      if (here && !g.panel) {
+        useGame.setState({ banner: { n: (g.banner?.n ?? 0) + 1, id: here } });
+        if (!g.save.found[here]) g.patch((v) => ({ found: { ...v.found, [here]: true } }));
+      }
+    }
+    // 残響にふれたら挑戦
+    const near = Math.min(...ECHO_AT.slice(0, echo.current).map(([x, z]) => Math.hypot(control.pos.x - x, control.pos.z - z)), 99);
+    // 離れたあと、その場でまた始まらないように、いちど遠ざかるまで待つ
+    if (near > 1.8) armed.current = true;
+    if (!g.panel && armed.current && near < 1) {
+      armed.current = false;
+      g.startEcho();
+    }
     let best: Spot | null = null, bd = NEAR;
     for (const [id, [x, z]] of Object.entries(STAND) as [Spot, [number, number]][]) {
       const d = Math.hypot(control.pos.x - x, control.pos.z - z);
@@ -233,7 +287,43 @@ function Player() {
     }
     if (best !== g.near) useGame.setState({ near: best });
   });
-  return <group ref={group}><group ref={inner}><Person look={look} walking={walking} /></group></group>;
+  return (
+    <>
+      <group ref={group}><group ref={inner}><Person look={look} walking={walking} /></group></group>
+      <Trail walking={walking} />
+      <Echoes n={due} />
+    </>
+  );
+}
+
+const TRAILS: Record<string, { colors: string[]; rise: number; size: number }> = {
+  petal: { colors: ['#ff9fc0', '#ffd0df'], rise: 0.5, size: 0.11 }, bubble: { colors: ['#bfefff', '#ffffff'], rise: 1.3, size: 0.13 },
+  spark: { colors: ['#ffd84d', '#ff7a4d'], rise: 0.9, size: 0.1 }, aurora: { colors: ['#7df0d0', '#8bb8ff', '#c79bff'], rise: 0.7, size: 0.17 },
+};
+/** 歩いたあとに残る光 */
+function Trail({ walking }: { walking: React.RefObject<boolean> }) {
+  const kind = useGame((s) => s.save.trail);
+  const t = TRAILS[kind];
+  const ref = useRef<THREE.Group>(null);
+  const st = useRef({ i: 0, wait: 0 });
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g || !t) return;
+    st.current.wait -= dt;
+    if (walking.current && st.current.wait < 0) {
+      st.current.wait = 0.06;
+      const m = g.children[(st.current.i = (st.current.i + 1) % g.children.length)]!;
+      m.position.set(control.pos.x + (Math.random() - 0.5) * 0.4, 0.2, control.pos.z + (Math.random() - 0.5) * 0.4);
+      m.userData.life = 1;
+    }
+    for (const m of g.children) {
+      m.userData.life = Math.max(0, (m.userData.life ?? 0) - dt * 1.1);
+      m.position.y += dt * t.rise;
+      m.scale.setScalar(Math.max(0.001, m.userData.life as number) * t.size);
+    }
+  });
+  if (!t) return null;
+  return <group ref={ref}>{Array.from({ length: 22 }, (_, i) => <mesh key={i} scale={0.001} material={toon(t.colors[i % t.colors.length]!, 0.9)}><icosahedronGeometry args={[1, 0]} /></mesh>)}</group>;
 }
 
 function Rig({ quality }: { quality: 'high' | 'low' }) {
@@ -241,12 +331,27 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
   const { camera, size } = useThree();
   const at = useRef(new THREE.Vector3(0, 1, 12));
   const to = useRef({ p: new THREE.Vector3(), t: new THREE.Vector3() });
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, scene }, dt) => {
     const { panel } = useGame.getState();
+    // 全体マップは、かすませない
+    const fog = scene.fog as THREE.Fog | null;
+    if (fog) [fog.near, fog.far] = panel?.kind === 'map' ? [900, 1000] : [100, 340];
     const tall = size.width / size.height < 0.95;
     const { p, t } = to.current;
-    if (panel?.kind === 'lab' || panel?.kind === 'summary') {
-      const [x, z] = AREA[panel.subject];
+    const focus = FOCUS(panel);
+    if (panel?.kind === 'map') {
+      const A = size.width / size.height, V = 2 * Math.tan((18 * Math.PI) / 180);
+      const dist = Math.max(66 / (V * A), 74 / V);
+      t.set(0, 0, CENTER[1] + (tall ? 3 : 4));
+      p.set(0, dist * 0.8, t.z + dist * 0.6);
+    } else if (focus && panel?.kind !== 'lab') {
+      // ロックに挑む間と PHASE UP は、建物の全体が見える引いた位置で、ゆっくり回る
+      const [x, z] = AREA[focus], up = panel?.kind === 'phaseup', a = Math.sin(clock.elapsedTime * (up ? 0.35 : 0.12)) * (up ? 0.5 : 0.22);
+      const A = size.width / size.height, d = Math.max(17, 17 / (0.65 * A)) * (up ? 1.12 : 1);
+      t.set(x - 0.8, tall ? (up ? 2.6 : -d * 0.16) : up ? 3.2 : 0.2, z - 1.4);
+      p.set(t.x + Math.sin(a) * d, t.y + d * 0.24, t.z + Math.cos(a) * d);
+    } else if (panel?.kind === 'lab') {
+      const [x, z] = AREA[panel.place];
       // 操作パネルは、横長なら右、縦長なら下に出る。残った場所に、装置（幅10ほど）がちょうど入る距離と向きにする
       const A = size.width / size.height, V = 2 * Math.tan((18 * Math.PI) / 180);
       const side = tall ? 0 : (Math.min(430, size.width * 0.4) + 30) / size.width;
@@ -281,7 +386,7 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
   return (
     <>
       <color attach="background" args={[sky.sky]} />
-      <fog attach="fog" args={[sky.sky, 45, 130]} />
+      <fog attach="fog" args={[sky.sky, 100, 340]} />
       <hemisphereLight args={[sky.hemi, '#c9b892', sky.hemiI]} />
       <directionalLight ref={sun} color={sky.sun} intensity={sky.sunI} castShadow={quality === 'high'} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.04}>
         <orthographicCamera attach="shadow-camera" args={[-17, 17, 17, -17, 1, 60]} />
@@ -294,7 +399,7 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
 function Dev() {
   const advance = useThree((s) => s.advance);
   useEffect(() => {
-    (window as unknown as { __fhi: unknown }).__fhi = { game: useGame, control, step: (n: number) => { for (let i = 0; i < n; i++) advance(performance.now() / 1000 + i / 60); } };
+    (window as unknown as { __fhi: unknown }).__fhi = { game: useGame, control, key: (id: string) => problem(id), step: (n: number) => { for (let i = 0; i < n; i++) advance(performance.now() / 1000 + i / 60); } };
   }, [advance]);
   return null;
 }
@@ -302,10 +407,12 @@ function Dev() {
 export function World() {
   const quality = useGame((s) => s.save.settings.quality);
   return (
-    <Canvas key={quality} shadows={quality === 'high'} dpr={quality === 'high' ? [1, 2] : 1} camera={{ fov: 36, near: 0.3, far: 260, position: [0, 21, 34] }} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
+    <Canvas key={quality} shadows={quality === 'high'} dpr={quality === 'high' ? [1, 2] : 1} camera={{ fov: 36, near: 0.3, far: 420, position: [0, 21, 34] }} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
       <Rig quality={quality} />
       <Ground onWalk={(x, z) => !useGame.getState().panel && control.walkTo(x, z)} />
       <Areas />
+      <Plaza />
+      <Fireworks />
       <Player />
       {import.meta.env.DEV && <Dev />}
     </Canvas>

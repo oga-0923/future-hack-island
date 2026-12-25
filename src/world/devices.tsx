@@ -12,9 +12,9 @@ interface D {
   color: string;
 }
 
-/** 数学: 座標の板と光の直線 */
+/** 星見の丘: 座標の板と光の直線 */
 const UY = 0.72;
-function MathDevice({ lab, done, color }: D) {
+function MathDevice({ lab, done }: D) {
   const a = lab ? lab.a : done ? 0.5 : 0, b = lab ? lab.b : done ? 2 : 0;
   const px = (x: number) => x - 4, py = (y: number) => 0.7 + y * UY;
   const seg = useMemo(() => {
@@ -47,19 +47,11 @@ function MathDevice({ lab, done, color }: D) {
           </group>
         );
       })}
-      {/* 灯台 */}
-      <group position={[-6.1, 0, -1.4]}>
-        <Pole c="#f7f4ec" r={0.62} r2={1} h={5} at={[0, 2.5, 0]} />
-        <Pole c={color} r={0.77} r2={0.84} h={0.7} at={[0, 2.3, 0]} />
-        <Pole c="#26364f" r={0.86} h={0.16} at={[0, 5.05, 0]} />
-        <Pole c={on ? '#ffe79a' : '#7b8797'} glow={on ? 0.8 : 0} r={0.42} h={0.8} at={[0, 5.5, 0]} />
-        <mesh material={toon(color)} position-y={6.2} castShadow><coneGeometry args={[0.72, 0.7, 16]} /></mesh>
-      </group>
     </group>
   );
 }
 
-/** 理科: 回路。粒の速さが電流の大きさ */
+/** 灯台のふもと: 回路。粒の速さが電流の大きさ */
 function ScienceDevice({ lab, done, color }: D) {
   const dots = useRef<THREE.Group>(null);
   const s = lab ? OHM[lab.round]! : null;
@@ -106,7 +98,7 @@ function ScienceDevice({ lab, done, color }: D) {
       <group position={[-W / 2, y0 + H / 2, 0]}>
         <Box c="#3f4c5a" size={[1, 1.4, 0.8]} />
         <Box c={color} size={[1.02, 0.32, 0.82]} at={[0, 0.36, 0]} />
-        <Label text={lab ? `${lab.volt} V` : '電源'} h={0.44} at={[0, 1.05, 0.5]} />
+        {lab && <Label text={`${lab.volt} V`} h={0.44} at={[0, 1.05, 0.5]} />}
       </group>
       {/* 抵抗 */}
       <Box c="#efe3c8" size={[1.3, 0.4, 0.4]} at={[0.2, y0, 0]} />
@@ -123,7 +115,7 @@ function ScienceDevice({ lab, done, color }: D) {
   );
 }
 
-/** 社会: 買いたい人（左の列）と、並べる品（右の箱）。1つが5個分 */
+/** 潮風市場: 買いたい人（左の列）と、並べる品（右の箱）。1つが5個分 */
 function SocialDevice({ lab, done, color }: D) {
   const price = lab ? lab.price : 300, round = lab?.round ?? 0;
   const d = lab ? demand(round, price) : done ? 30 : 10, s = lab ? supply(round, price) : done ? 30 : 0;
@@ -158,7 +150,7 @@ function SocialDevice({ lab, done, color }: D) {
   );
 }
 
-/** 国語: 主張・理由づけ・根拠の3枚で橋がかかる */
+/** 霧の渡し: 主張・理由づけ・根拠の3枚で橋がかかる */
 function JapaneseDevice({ lab, done, color }: D) {
   const planks = [
     { name: '主張', on: lab !== null || done, x: -1.75 },
@@ -194,7 +186,7 @@ function JapaneseDevice({ lab, done, color }: D) {
         {planks.map((p) => (
           <group key={p.name} position={[p.x, 4.4, 0]}>
             <Box c={p.name === '主張' ? color : p.name === '根拠' ? '#c98d50' : '#e8c9a0'} size={[1.68, 0.18, 1.8]} />
-            <Label text={p.name} h={0.44} at={[0, 0.46, 0.95]} />
+            {lab && <Label text={p.name} h={0.44} at={[0, 0.46, 0.95]} />}
           </group>
         ))}
       </group>
@@ -208,7 +200,7 @@ function JapaneseDevice({ lab, done, color }: D) {
   );
 }
 
-/** 英語: 高さのちがう3つの塔と、伝言ドローン */
+/** 三つ塔の丘: 高さのちがう3つの塔と、伝言ドローン */
 const TX: Record<Tower, number> = { A: -2.9, B: 0, C: 2.9 };
 const TH = (t: Tower) => TOWERS[t] * 0.62;
 function EnglishDevice({ lab, done, color }: D) {

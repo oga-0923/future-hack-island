@@ -30,7 +30,7 @@ export function judge(p: Problem, a: Answer): { ok: boolean; note?: string } {
 }
 
 export const correctText = (p: Problem): string =>
-  p.type === 'choice' ? p.options[0].text : p.type === 'number' ? `${String(p.answer).replace('-', '−')}${p.unit ? ` ${p.unit}` : ''}` : p.parts.join(p.joiner);
+  p.type === 'choice' ? p.options[0]!.text : p.type === 'number' ? `${String(p.answer).replace('-', '−')}${p.unit ? ` ${p.unit}` : ''}` : p.parts.join(p.joiner);
 
 /** 決まった種で並べかえる（同じ種なら同じ並び） */
 export function shuffle<T>(xs: readonly T[], seed: number): T[] {

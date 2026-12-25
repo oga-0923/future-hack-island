@@ -1,19 +1,20 @@
 # FUTURE HACK ISLAND
 
-中学生向けの5教科3D学習ゲーム。設計の根拠は `docs/DESIGN.md`。
+眠っている島を起こす3Dアドベンチャー。中身は中学生向けの5教科。設計の根拠は `docs/DESIGN.md`。
 
 ## 守ること
-- 対象は12〜15歳。子ども扱いしない。命令・説教・幼い言い回しを使わない。漢字かな交じりの普通の文で書く。
-- 体験 → まとめ → 問題 の順。ただし体験はとばせる。
-- ランキング、連続ログインの罰、期間限定であおる表示は入れない。
+- **遊ぶ人の画面に、勉強の気配を出さない。** 問題・正解・復習・教科名・学年などは使わない（言いかえの表は DESIGN.md 3章、検査は `tests/content.test.ts`）。例外は `src/ui/About.tsx`（大人の方へ）だけで、そこには教科と範囲を正直に書く。
+- どの場所で何が学べるかを、ゲームの中で言わない。
+- 対象は12〜15歳。子ども扱いせず、対等に話す。
+- 進み方（8つ1組、1回で全部、初見のミスだけ再戦、PHASE UP）は `src/engine/run.ts`。変えるときはテストも直す。
+- 失わせてつなぎとめる仕組み、ランキング、お金で引くくじは入れない。課金はまだ入れない。
 - 個人情報は取らない。保存は端末の中だけ。
-- 問題はオリジナルだけ。すべて `tests/` で形と答えを検査する。監修前は `DRAFT = true`。
-- 既存ゲームのキャラクター・画面・音楽をまねしない。課金はまだ入れない。
+- 中身はオリジナルだけ。数の答えは `tests/content.test.ts` の CHECK に検算の式を足す。監修前は `DRAFT = true`。
 
 ## 作り
 - Vite + React 19 + React Three Fiber + zustand。TypeScript strict。
-- `src/content` 学習内容（データ）／`src/engine` 判定・復習（純粋関数）／`src/world` 3D／`src/ui` 画面
-- 単元を足すとき: `content/units/<教科>.ts` に追加 → 装置を `world/devices.tsx` と `ui/LabPanel.tsx` に追加 → `curriculum.ts` の `unitId` を設定
+- `src/content` 中身（places / phase1 / later / items）／`src/engine` ルール（純粋関数）／`src/world` 3D（landmarks に育つ建物・飾り・火花）／`src/ui` 画面と音
+- セットを足すとき: `phase1.ts` か `later.ts` に8つ1組で追加。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
 ## 動かし方
 - Node は `~/.local/node/bin`。`PATH=$HOME/.local/node/bin:$PATH npm run dev / test / build`

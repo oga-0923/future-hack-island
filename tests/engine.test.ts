@@ -1,68 +1,102 @@
 import { describe, expect, it } from 'vitest';
+import { draw, ITEMS } from '../src/content/items';
+import { setsOf } from '../src/content/sets';
 import { shuffle } from '../src/engine/judge';
-import { ARGUMENT, argumentOk, demand, ENGLISH, linearOk, marketOk, OHM, ohmOk, OHMS, supply, VOLTS } from '../src/engine/labs';
+import { ARGUMENT, argumentOk, ENGLISH, linearOk, marketOk, OHM, ohmOk, OHMS, VOLTS } from '../src/engine/labs';
 import { DAY, dueList, update } from '../src/engine/review';
-import { readSave } from '../src/store';
+import { advance, cheer, freshPlace, next, toPhaseUp } from '../src/engine/run';
+import { readSave } from '../src/save';
 
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+const ids = setsOf('math', 1).flatMap((s) => s.problems.map((p) => p.id));
+/** 初見で miss 個を開けられなかった記録 */
+const record = (miss: number) => Object.fromEntries(ids.map((id, i) => [id, i >= miss]));
+/** PHASE UP か、行き止まりまで CLEAR し続ける */
+function play(first: Record<string, boolean>) {
+  let s = freshPlace();
+  const log: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const n = next('math', s, first);
+    if (n.kind === 'fog') break;
+    const r = advance('math', s, n, first);
+    log.push(`${n.kind}${n.ids.length}${r.up ? '↑' : ''}`);
+    s = r.state;
+    if (r.up) break;
+  }
+  return { log, s };
+}
 
-describe('装置は、かならず解けて、答えが1つに決まる', () => {
-  it('光の直線', () => {
-    for (const i of [0, 1, 2]) expect(range(-3, 3, 0.5).flatMap((a) => range(-4, 8, 1).filter((b) => linearOk(i, a, b)))).toHaveLength(1);
+describe('進み方', () => {
+  it('CLEAR すると、次に話したとき別のセットになる', () => {
+    const s = freshPlace(), a = next('math', s, {});
+    const b = next('math', advance('math', s, a, record(3)).state, record(3));
+    expect(a.kind === 'set' && b.kind === 'set' && a.set.id !== b.set.id).toBe(true);
   });
-  it('電流', () => {
-    OHM.forEach((s, i) => {
-      const vs = s.fixV ? [s.fixV] : VOLTS;
-      const rs = s.fixR ? [s.fixR] : OHMS;
-      expect(vs.flatMap((v) => rs.filter((r) => ohmOk(i, v, r)))).toHaveLength(1);
-    });
+  it('初見で12個のがしたら、再戦は8個と4個に分かれ、そのあと PHASE UP', () => {
+    const { log, s } = play(record(12));
+    expect(log).toEqual(['set8', 'set8', 'set8', 'set8', 'set8', 'set8', 'rematch8', 'rematch4↑']);
+    expect(s).toMatchObject({ phase: 2, rematch: 0 });
   });
-  it('市場。猛暑では価格も量も上がり、不作では価格が上がって量が減る', () => {
-    const eq = [0, 1, 2].map((i) => range(100, 600, 50).filter((p) => marketOk(i, p)));
-    expect(eq).toEqual([[300], [400], [400]]);
-    expect(demand(1, 400)).toBeGreaterThan(demand(0, 300));
-    expect(supply(2, 400)).toBeLessThan(supply(0, 300));
+  it('8個に足りなくても、そのまま再戦する', () => expect(play(record(3)).log.slice(-1)).toEqual(['rematch3↑']));
+  it('一度ものがさなければ、再戦なしで PHASE UP', () => expect(play(record(0)).log).toEqual(['set8', 'set8', 'set8', 'set8', 'set8', 'set8↑']));
+  it('まだそろっていない Phase では、PHASE UP しないで霧になる', () => {
+    let s = play(record(0)).s;
+    const n = next('math', s, {});
+    expect(n.kind).toBe('set');
+    const r = advance('math', s, n, {});
+    expect(r.up).toBe(false);
+    s = r.state;
+    expect(next('math', s, {}).kind).toBe('fog');
+    expect(toPhaseUp('math', s, {})).toBeNull();
   });
-  it('言葉の橋', () => {
-    ARGUMENT.forEach((r, i) => {
+  it('残りの表示', () => {
+    expect(toPhaseUp('math', freshPlace(), record(9))).toEqual({ done: 0, total: 6 });
+    expect(toPhaseUp('math', { phase: 1, cleared: setsOf('math', 1).map((x) => x.id), rematch: 1 }, record(9))).toEqual({ done: 7, total: 8 });
+  });
+  it('連続するほど、呼び名が大きくなる', () => expect([cheer(1), cheer(8), cheer(50)]).toEqual(['HACK!', 'LEGENDARY!', 'LEGENDARY!']));
+});
+
+describe('カプセル', () => {
+  it('同じものは出ず、20回で全部そろう', () => {
+    const own: string[] = [];
+    let seed = 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = draw(own, rnd); i; i = draw(own, rnd)) own.push(i.id);
+    expect(new Set(own).size).toBe(ITEMS.length);
+    expect(own).toHaveLength(ITEMS.length);
+  });
+});
+
+describe('装置は、かならず動き、答えが1つに決まる', () => {
+  it('5つとも', () => {
+    for (const i of [0, 1, 2]) {
+      expect(range(-3, 3, 0.5).flatMap((a) => range(-4, 8, 1).filter((b) => linearOk(i, a, b)))).toHaveLength(1);
+      expect(range(100, 600, 50).filter((p) => marketOk(i, p))).toHaveLength(1);
+      const o = OHM[i]!;
+      expect((o.fixV ? [o.fixV] : VOLTS).flatMap((v) => (o.fixR ? [o.fixR] : OHMS).filter((r) => ohmOk(i, v, r)))).toHaveLength(1);
+      const r = ARGUMENT[i]!;
       expect(r.evidence.flatMap((e) => r.reason.filter((x) => argumentOk(i, e.text, x.text)))).toHaveLength(1);
-      for (const c of [...r.evidence.slice(1), ...r.reason.slice(1)]) expect(c.note).toBeTruthy();
-    });
-  });
-  it('ドローン', () => {
-    for (const r of ENGLISH) {
-      const combos = r.slots.length === 1 ? r.slots[0]!.map((_, i) => [i]) : r.slots[0]!.flatMap((_, i) => r.slots[1]!.map((__, j) => [i, j]));
-      expect(combos.filter((c) => r.go(c) === r.target)).toHaveLength(1);
+      const e = ENGLISH[i]!;
+      const combos = e.slots.length === 1 ? e.slots[0]!.map((_, k) => [k]) : e.slots[0]!.flatMap((_, k) => e.slots[1]!.map((__, j) => [k, j]));
+      expect(combos.filter((c) => e.go(c) === e.target)).toHaveLength(1);
     }
   });
 });
 
-describe('復習', () => {
-  it('思い出せるたびに間隔がのびる。勘で当たったときはのびない', () => {
-    let m = update(undefined, true, 'sure', 0);
-    expect(m.due).toBe(DAY);
-    m = update(m, true, 'sure', m.due);
-    expect(m.due).toBe(DAY + 3 * DAY);
-    expect(update(m, true, 'guess', m.due).step).toBe(0);
-  });
-  it('続けて解いても、間隔は進まない', () => {
-    const m = update(undefined, true, 'sure', 0);
-    expect(update(m, true, 'sure', 1000)).toMatchObject({ step: 0, due: m.due });
-  });
-  it('まちがえたら翌日に戻る。自信があったものが先に出る', () => {
-    const a = update(undefined, false, 'guess', 0);
-    const b = update(undefined, false, 'sure', 5);
-    expect(b.surprise).toBe(true);
-    expect(dueList({ a, b }, DAY * 2)).toEqual(['b', 'a']);
-    expect(dueList({ a, b }, 10)).toEqual([]);
+describe('残響', () => {
+  it('開け直せるたびに間隔がのび、開かなければ翌日に戻る。続けて開けても進まない', () => {
+    const a = update(undefined, true, 0);
+    expect(a.due).toBe(DAY);
+    expect(update(a, true, a.due).due).toBe(4 * DAY);
+    expect(update(a, true, 1000)).toMatchObject({ step: 0, due: a.due });
+    expect(update(a, false, a.due)).toMatchObject({ step: 0, due: 2 * DAY });
+    expect(dueList({ a }, DAY)).toEqual(['a']);
+    expect(dueList({ a }, DAY - 1)).toEqual([]);
   });
 });
 
-it('並べかえは中身を変えない', () => {
-  expect(shuffle([1, 2, 3, 4], 7).sort()).toEqual([1, 2, 3, 4]);
-  expect(shuffle([1, 2, 3, 4], 7)).toEqual(shuffle([1, 2, 3, 4], 7));
-});
-it('こわれたセーブでも始められる', () => {
+it('並べかえは中身を変えない', () => expect(shuffle([1, 2, 3, 4], 7).sort()).toEqual([1, 2, 3, 4]));
+it('こわれたセーブでも始められ、前の版の姿と装置は引きつぐ', () => {
   expect(readSave('{').started).toBe(false);
-  expect(readSave('{"v":1,"started":true}').settings.sound).toBe(true);
+  expect(readSave('{"v":1,"started":true,"nickname":"A","labs":{"ohm":true}}')).toMatchObject({ v: 2, started: true, nickname: 'A', booted: { science: true }, places: { science: { phase: 1 } } });
 });

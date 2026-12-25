@@ -2,7 +2,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import type { Look } from '../store';
+import type { Look } from '../save';
 import { Ball, Box, Pole, toon } from './parts';
 
 const faces = new Map<string, THREE.CanvasTexture>();
@@ -97,6 +97,12 @@ function HeadExtra({ kind }: { kind: string }) {
         <Box c="#e4573d" size={[0.3, 0.025, 0.2]} at={[0, 0.05, 0.34]} rot={[0.12, 0, 0]} />
       </group>
     );
+  if (kind === 'shades') return <group position={[0, 0.03, 0.262]}>{[-0.095, 0.095].map((x) => <mesh key={x} position-x={x} rotation-x={Math.PI / 2} material={toon('#ff5fa2', 0.3)}><cylinderGeometry args={[0.085, 0.085, 0.02, 5]} /></mesh>)}<Box c="#2a2f3a" size={[0.5, 0.02, 0.02]} at={[0, 0.04, -0.02]} /></group>;
+  if (kind === 'catears') return <>{[-0.17, 0.17].map((x) => <group key={x} position={[x, 0.29, 0]} rotation-z={-x * 1.4}><mesh material={toon('#2a2f3a')} castShadow><coneGeometry args={[0.1, 0.2, 4]} /></mesh><mesh material={toon('#ff9fc0')} position={[0, -0.015, 0.035]}><coneGeometry args={[0.055, 0.13, 4]} /></mesh></group>)}</>;
+  if (kind === 'flowercrown') return <>{Array.from({ length: 9 }, (_, i) => <Ball key={i} c={['#ff9fc0', '#ffffff', '#ffd84d'][i % 3]!} r={0.068} at={[Math.cos(i * 0.698) * 0.27, 0.17, Math.sin(i * 0.698) * 0.27]} />)}</>;
+  if (kind === 'antenna') return <group position-y={0.27}><Pole c="#8a93a8" r={0.012} h={0.3} at={[0, 0.12, 0]} /><Ball c="#7df0ff" glow={0.9} r={0.055} at={[0, 0.3, 0]} /></group>;
+  if (kind === 'halo') return <mesh material={toon('#ffe98a', 0.9)} position-y={0.45} rotation-x={Math.PI / 2}><torusGeometry args={[0.21, 0.025, 8, 28]} /></mesh>;
+  if (kind === 'crown') return <group position-y={0.28}><mesh><cylinderGeometry args={[0.2, 0.18, 0.1, 16, 1, true]} /><meshToonMaterial color="#ffc93c" side={2} /></mesh>{Array.from({ length: 6 }, (_, i) => <mesh key={i} material={toon('#ffc93c', 0.2)} position={[Math.cos(i * 1.047) * 0.19, 0.1, Math.sin(i * 1.047) * 0.19]}><coneGeometry args={[0.04, 0.12, 4]} /></mesh>)}<Ball c="#ff4f6d" glow={0.4} r={0.04} at={[0, 0.01, 0.2]} /></group>;
   if (kind === 'beret') return <Ball c="#8a3b46" r={0.29} at={[0.05, 0.25, -0.02]} scale={[1.05, 0.36, 1.05]} />;
   if (kind === 'headphones')
     return (
@@ -112,6 +118,8 @@ function HeadExtra({ kind }: { kind: string }) {
 /** 首から下の小物 */
 function BodyExtra({ kind }: { kind: string }) {
   if (kind === 'scarf') return <mesh material={toon('#7a5aa8')} position={[0, 1.12, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[0.15, 0.06, 8, 20]} /></mesh>;
+  if (kind === 'cape') return <mesh material={toon('#d8432f')} position={[0, 0.78, -0.2]} rotation-x={0.16} castShadow><boxGeometry args={[0.5, 0.78, 0.03]} /></mesh>;
+  if (kind === 'wings') return <>{[-1, 1].map((s) => [0, 1, 2].map((i) => <mesh key={`${s}${i}`} material={toon(['#bfe9ff', '#9fd0ff', '#d8c8ff'][i]!, 0.6)} position={[s * (0.3 + i * 0.11), 1.06 - i * 0.17, -0.22]} rotation={[0, s * 0.3, s * (-1 - i * 0.35)]} scale={[0.09, 0.42 - i * 0.07, 0.03]}><octahedronGeometry /></mesh>))}</>;
   if (kind === 'ruff') return <Pole c="#ffffff" r={0.27} r2={0.22} h={0.07} at={[0, 1.13, 0]} seg={12} />;
   if (kind === 'ruler') return <Box c="#f2c14e" size={[0.05, 0.9, 0.02]} at={[0.16, 0.85, -0.2]} rot={[0, 0, 0.5]} />;
   if (kind === 'brush') return <group position={[-0.2, 0.9, -0.18]} rotation-z={-0.4}><Pole c="#8a5a34" r={0.02} h={0.6} /><Ball c="#1f1b24" r={0.045} at={[0, 0.33, 0]} scale={[1, 1.7, 1]} /></group>;

@@ -1,31 +1,33 @@
 import { useEffect, useState } from 'react';
-import { subject, SUBJECTS } from '../content/subjects';
-import { unit } from '../content/units';
-import { dueList } from '../engine/review';
-import { progress, useGame } from '../store';
+import { GUIDE, place, PLACES } from '../content/places';
+import { toPhaseUp } from '../engine/run';
+import { useGame } from '../store';
 import { control } from '../world/control';
 import { World } from '../world/world';
+import { About } from './About';
 import { Joystick } from './Joystick';
 import { LabPanel } from './LabPanel';
-import { Avatar, MapView, Note, Settings, Title } from './Pages';
-import { Quiz } from './Quiz';
-import { play } from './sound';
-import { Summary, Talk } from './Talk';
+import { Avatar, Items, MapView, Settings, Title } from './Pages';
+import { PhaseUp, Run } from './Run';
+import { music, play } from './sound';
+import { Talk } from './Talk';
 
+/** Esc では閉じない画面（途中の結果が消えるため） */
+const KEEP = ['title', 'run', 'phaseup'];
 function useKeys() {
   useEffect(() => {
-    const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest('input,select,textarea') !== null;
     const down = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey) return;
+      if ((e.target instanceof Element && e.target.closest('input,select,textarea')) || e.metaKey || e.ctrlKey) return;
       const g = useGame.getState(), k = e.key.toLowerCase();
       if (!g.panel) {
         control.keys.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
+        if (k === 'm') g.open({ kind: 'map' });
         if ((k === 'e' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) && g.near) {
           e.preventDefault();
           g.open({ kind: 'talk', who: g.near });
         }
-      } else if (k === 'escape' && g.panel.kind !== 'title' && g.panel.kind !== 'quiz' && g.save.started) g.open(null);
+      } else if ((k === 'escape' || (k === 'm' && g.panel.kind === 'map')) && !KEEP.includes(g.panel.kind) && g.save.started) g.open(null);
     };
     const up = (e: KeyboardEvent) => control.keys.delete(e.key.toLowerCase());
     const clear = () => control.keys.clear();
@@ -45,68 +47,75 @@ function useRest(): [string | null, () => void] {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     let min = 0, night = false;
-    const tick = () => {
+    const t = setInterval(() => {
       if (document.hidden || !useGame.getState().save.settings.restNotice) return;
       min += 1;
       const h = new Date().getHours();
       if (!night && (h >= 22 || h < 5)) {
         night = true;
-        setMsg('22時をまわっています。覚えたことは、眠っているあいだに整理されます。区切りのいいところで休むのも、作戦のうちです。');
-      } else if (min % 25 === 0) setMsg(`${min}分たちました。少し目を離して、体を動かすと集中が戻りやすくなります。`);
-    };
-    const t = setInterval(tick, 60_000);
+        setMsg('22時をまわった。体を休めると、今日つかんだ感覚が明日もっと鋭くなる。島は、いつでもここで待っている。');
+      } else if (min % 25 === 0) setMsg(`${min}分、島にいる。いちど遠くを見て、体を動かそう。戻ってきたときのほうが、うまくいく。`);
+    }, 60_000);
     return () => clearInterval(t);
   }, []);
   return [msg, () => setMsg(null)];
 }
 
 export function App() {
-  const { panel, near, open, save } = useGame();
+  const { panel, near, banner, open, save } = useGame();
   const [rest, closeRest] = useRest();
   useKeys();
-  const due = dueList(save.mem, Date.now()).length;
+  const kind = panel?.kind;
+  useEffect(() => {
+    music(!save.settings.music || kind === 'title' || kind === 'phaseup' ? 'off' : kind === 'run' ? 'run' : 'island');
+  }, [kind, save.settings.music]);
+  const busy = kind === 'run' || kind === 'phaseup';
   return (
-    <>
-      <div className="world" inert={panel?.kind === 'quiz'}><World /></div>
+    <div className={save.settings.calm ? 'calm' : ''}>
+      <div className="world" inert={busy}><World /></div>
       {!panel && (
         <>
-          <Hud due={due} />
+          <Hud />
           <Joystick />
-          {near && (
-            <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>
-              {near === 'guide' ? 'レオナ・ダビ' : subject(near).resident.name}と話す<kbd>E</kbd>
-            </button>
-          )}
+          {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>PHASE {save.places[banner.id].phase}</small>}</p>}
+          {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
         </>
       )}
       {panel?.kind === 'title' && <Title />}
       {panel?.kind === 'avatar' && <Avatar />}
-      {panel?.kind === 'talk' && <Talk key={panel.who} who={panel.who} />}
-      {panel?.kind === 'lab' && <LabPanel key={panel.subject} id={panel.subject} />}
-      {panel?.kind === 'summary' && <Summary id={panel.subject} />}
-      {panel?.kind === 'quiz' && <Quiz key={panel.ids.join() + panel.title} ids={panel.ids} title={panel.title} subjectId={panel.subject} />}
+      {panel?.kind === 'talk' && <Talk key={panel.who + String(panel.fresh)} who={panel.who} fresh={panel.fresh} />}
+      {panel?.kind === 'lab' && <LabPanel key={panel.place} id={panel.place} />}
+      {panel?.kind === 'run' && <Run key={panel.seed} run={panel} />}
+      {panel?.kind === 'phaseup' && <PhaseUp panel={panel} />}
       {panel?.kind === 'map' && <MapView />}
-      {panel?.kind === 'note' && <Note />}
+      {panel?.kind === 'items' && <Items />}
       {panel?.kind === 'settings' && <Settings />}
-      {rest && panel?.kind !== 'quiz' && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
-    </>
+      {panel?.kind === 'about' && <About />}
+      {rest && !busy && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
+    </div>
   );
 }
 
-function Hud({ due }: { due: number }) {
+function Hud() {
   const { save, open } = useGame();
-  const go = (kind: 'map' | 'note' | 'avatar' | 'settings') => () => { play('tap'); open({ kind }); };
+  const go = (kind: 'map' | 'items' | 'avatar' | 'settings') => () => { play('tap'); open({ kind }); };
+  // いちばん近い変化を、いつも1つだけ見せる
+  const goal = PLACES.filter((p) => save.booted[p.id]).map((p) => ({ p, b: toPhaseUp(p.id, save.places[p.id], save.first) })).filter((g) => g.b).sort((a, b) => a.b!.total - a.b!.done - (b.b!.total - b.b!.done))[0];
   return (
     <>
-      <ul className="progress" aria-label="研究所の復旧">
-        {SUBJECTS.map((s) => {
-          const p = progress(save, s.unitId);
-          return <li key={s.id} style={{ '--c': s.color, '--p': `${p * 360}deg` } as React.CSSProperties} title={`${s.name}・${unit(s.unitId).title} ${Math.round(p * 100)}%`}><span>{s.name[0]}</span></li>;
-        })}
-      </ul>
+      <div className="status">
+        <p className="wallet"><i />{save.bits}<span className="sr">ビット</span></p>
+        {goal && (
+          <button className="goal-chip" style={{ '--c': goal.p.color } as React.CSSProperties} onClick={() => useGame.setState({ warp: goal.p.id })}>
+            <small>{goal.p.name}</small>
+            <b>PHASE UP まで あと{goal.b!.total - goal.b!.done}</b>
+            <span>{Array.from({ length: goal.b!.total }, (_, i) => <i key={i} className={i < goal.b!.done ? 'on' : ''} />)}</span>
+          </button>
+        )}
+      </div>
       <nav className="menu">
         <button onClick={go('map')}>マップ</button>
-        <button onClick={go('note')}>手帳{due > 0 && <em aria-label={`復習できる問題 ${due}問`}>{due}</em>}</button>
+        <button onClick={go('items')}>コレクション</button>
         <button onClick={go('avatar')}>身じたく</button>
         <button onClick={go('settings')}>設定</button>
       </nav>

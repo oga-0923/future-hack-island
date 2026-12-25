@@ -1,6 +1,6 @@
 // 5つの装置のルール（画面と3Dから使う。純粋関数だけ）
 
-/** 数学: 光の直線 y = ax + b が、2つの反射板を通ればよい */
+/** 星見の丘: 光の直線 y = ax + b が、2つの反射板を通ればよい */
 export const LINEAR = [
   { points: [[1, 3], [3, 5]], say: 'まずは近くの反射板。光を右上がりにしよう。' },
   { points: [[2, 4], [6, 2]], say: '次は下り坂の光だ。傾きをマイナスにするとどうなる？' },
@@ -9,7 +9,7 @@ export const LINEAR = [
 export const onLine = (a: number, b: number, [x, y]: [number, number]): boolean => Math.abs(a * x + b - y) < 1e-6;
 export const linearOk = (i: number, a: number, b: number): boolean => LINEAR[i]!.points.every((p) => onLine(a, b, p));
 
-/** 理科: 電圧と抵抗で、目標の電流に合わせる */
+/** 灯台のふもと: 電圧と抵抗で、目標の電流に合わせる */
 export const OHM = [
   { target: 0.3, fixR: 20, fixV: null, parallel: null, say: '抵抗は 20 Ω で固定。電圧だけで 0.3 A に合わせて。' },
   { target: 0.2, fixR: null, fixV: 8, parallel: null, say: '今度は電圧が 8 V で固定。どの抵抗なら 0.2 A になる？' },
@@ -25,7 +25,7 @@ export function current(i: number, v: number, r: number): { total: number; upper
 }
 export const ohmOk = (i: number, v: number, r: number): boolean => Math.abs(current(i, v, r).total - OHM[i]!.target) < 1e-6;
 
-/** 社会: 需要と供給がつり合う価格を探す */
+/** 潮風市場: 需要と供給がつり合う価格を探す */
 export const MARKET = [
   { d: 60, s: 0, say: 'ふつうの日です。買いたい人と、並べる品の数が同じになる値段を探してください。' },
   { d: 80, s: 0, say: '猛暑です。同じ値段でも、買いたい人が増えました。つり合う値段はどう動くでしょう。' },
@@ -35,7 +35,7 @@ export const demand = (i: number, price: number): number => Math.max(0, MARKET[i
 export const supply = (i: number, price: number): number => Math.max(0, price / 10 + MARKET[i]!.s);
 export const marketOk = (i: number, price: number): boolean => demand(i, price) === supply(i, price) && demand(i, price) > 0;
 
-/** 国語: 主張を支える根拠と理由づけを選ぶ（先頭が正解） */
+/** 霧の渡し: 主張を支える根拠と理由づけを選ぶ（先頭が正解） */
 export interface Card {
   text: string;
   note?: string;
@@ -83,7 +83,7 @@ export const ARGUMENT: { claim: string; say: string; evidence: Card[]; reason: C
 ];
 export const argumentOk = (i: number, e: string | null, r: string | null): boolean => ARGUMENT[i]!.evidence[0]!.text === e && ARGUMENT[i]!.reason[0]!.text === r;
 
-/** 英語: 文を完成させると、ドローンがその塔へ飛ぶ */
+/** 三つ塔の丘: 文を完成させると、ドローンがその塔へ飛ぶ */
 export type Tower = 'A' | 'B' | 'C';
 export const TOWERS: Record<Tower, number> = { A: 3, B: 5, C: 7 };
 export interface EnglishRound {
