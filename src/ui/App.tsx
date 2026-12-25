@@ -11,6 +11,7 @@ import { Avatar, Items, MapView, Settings, Title } from './Pages';
 import { PhaseUp, Run } from './Run';
 import { music, play } from './sound';
 import { Talk } from './Talk';
+import { DesignPanel, DOORS, Edit, editKey, enterDoor, Shop, Swap, TownHud } from './TownUi';
 
 /** Esc では閉じない画面（途中の結果が消えるため） */
 const KEEP = ['title', 'run', 'phaseup'];
@@ -22,12 +23,14 @@ function useKeys() {
       if (!g.panel) {
         control.keys.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
-        if (k === 'm') g.open({ kind: 'map' });
-        if ((k === 'e' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) && g.near) {
+        if (k === 'm' && g.where === 'island') g.open({ kind: 'map' });
+        if ((k === 'e' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) && (g.near || g.door)) {
           e.preventDefault();
-          g.open({ kind: 'talk', who: g.near });
+          if (g.near) g.open({ kind: 'talk', who: g.near });
+          else enterDoor(g.door!);
         }
-      } else if ((k === 'escape' || (k === 'm' && g.panel.kind === 'map')) && !KEEP.includes(g.panel.kind) && g.save.started) g.open(null);
+      } else if (editKey(k)) e.preventDefault();
+      else if ((k === 'escape' || (k === 'm' && g.panel.kind === 'map')) && !KEEP.includes(g.panel.kind) && g.save.started) g.open(null);
     };
     const up = (e: KeyboardEvent) => control.keys.delete(e.key.toLowerCase());
     const clear = () => control.keys.clear();
@@ -62,7 +65,7 @@ function useRest(): [string | null, () => void] {
 }
 
 export function App() {
-  const { panel, near, banner, open, save } = useGame();
+  const { panel, near, door, where, banner, open, save } = useGame();
   const [rest, closeRest] = useRest();
   useKeys();
   const kind = panel?.kind;
@@ -75,10 +78,11 @@ export function App() {
       <div className="world" inert={busy}><World /></div>
       {!panel && (
         <>
-          <Hud />
+          {where === 'island' ? <Hud /> : <TownHud />}
           <Joystick />
           {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
           {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
+          {!near && door && <button className="talk-btn" onClick={() => enterDoor(door)}>{DOORS[door]}<kbd>E</kbd></button>}
         </>
       )}
       {panel?.kind === 'title' && <Title />}
@@ -91,6 +95,10 @@ export function App() {
       {panel?.kind === 'items' && <Items />}
       {panel?.kind === 'settings' && <Settings />}
       {panel?.kind === 'about' && <About />}
+      {panel?.kind === 'edit' && <Edit />}
+      {panel?.kind === 'design' && <DesignPanel u={panel.u} />}
+      {panel?.kind === 'shop' && <Shop />}
+      {panel?.kind === 'swap' && <Swap />}
       {rest && !busy && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
     </div>
   );
@@ -114,6 +122,7 @@ function Hud() {
         )}
       </div>
       <nav className="menu">
+        <button className="hot" onClick={() => { play('open'); useGame.getState().go('town'); }}>マイタウン</button>
         <button onClick={go('map')}>マップ</button>
         <button onClick={go('items')}>コレクション</button>
         <button onClick={go('avatar')}>身じたく</button>

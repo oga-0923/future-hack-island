@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 
 let ramp: THREE.DataTexture | null = null;
-function gradient(): THREE.DataTexture {
+export function gradient(): THREE.DataTexture {
   if (!ramp) {
     ramp = new THREE.DataTexture(new Uint8Array([125, 200, 255]), 3, 1, THREE.RedFormat);
     ramp.minFilter = ramp.magFilter = THREE.NearestFilter;

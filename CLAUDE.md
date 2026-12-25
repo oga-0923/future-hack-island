@@ -14,6 +14,7 @@
 ## 作り
 - Vite + React 19 + React Three Fiber + zustand。TypeScript strict。
 - `src/content` 中身（places / phase1 / phase2 / phase3 / phase4 / later / items。`make.ts` は短く書く部品）／`src/engine` ルール（純粋関数）／`src/world` 3D（landmarks に育つ建物・飾り・火花）／`src/ui` 画面と音
+- マイタウン: `content/goods.ts`（品物と建物の形）、`engine/town.ts`（置く・買う・替える・歩く）、`world/town.tsx` と `world/model.ts`（3D）、`ui/TownUi.tsx`（画面）。品物を足すときは goods.ts に1行足すだけで、3D・絵・ショップに出る
 - セットを足すとき: `phase1〜4.ts` に8つ、`more1〜4.ts` に4つ、合わせて12個で1組。挑むときは `pick` が8つ選ぶ（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
 ## 動かし方

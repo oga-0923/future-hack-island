@@ -3,6 +3,9 @@ import { draw, item, PRICE, type Item } from './content/items';
 import type { Phase } from './content/types';
 import { dueList, update } from './engine/review';
 import { advance, exists, next, pick, type Next } from './engine/run';
+import { away, canBuy, move, priceOf, put, swap, turn, type Town } from './engine/town';
+import type { Where } from './content/goods';
+import { control } from './world/control';
 import { emptySave, readSave, type PlaceId, type Save } from './save';
 
 export type { Look, PlaceId, Save } from './save';
@@ -20,6 +23,8 @@ export type Panel =
   | { kind: 'lab'; place: PlaceId }
   /** ロックに挑む。step が null なら、島に戻ってきた残響 */
   | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
+  /** 町や家の中をつくる / 建物のデザイン / ショップ / 交換所 */
+  | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' }
   | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
 /** 装置のいまの状態。3Dと操作パネルの両方が見る */
@@ -44,6 +49,10 @@ export interface Fx {
   color: string;
 }
 
+/** 近くにあって、ボタンで使える場所 */
+export type Door = 'boat' | 'back' | 'shop' | 'swap' | 'home' | 'exit';
+export type Stage = 'island' | Where;
+
 const KEY = 'future-hack-island';
 const load = (): Save => {
   try {
@@ -59,6 +68,13 @@ interface State {
   lab: LabState;
   near: PlaceId | 'guide' | null;
   warp: PlaceId | 'guide' | null;
+  /** いまいる所 */
+  where: Stage;
+  door: Door | null;
+  /** つくる画面で選んでいるもの */
+  sel: number | null;
+  /** さした場所に入らなかった */
+  tight: boolean;
   fx: Fx;
   /** 場所に入ったときに出す名前 */
   banner: { n: number; id: PlaceId } | null;
@@ -75,6 +91,15 @@ interface State {
   /** 全部開けた */
   win(p: PlaceId, step: Next | null, lucky: boolean): Win;
   buy(id: string): boolean;
+  go(to: Stage): void;
+  /** 町を書きかえる。null が返ったら何もしない */
+  town(f: (t: Town, s: Save) => Town | null): boolean;
+  putDown(id: string): boolean;
+  moveTo(x: number, z: number): boolean;
+  rotate(): boolean;
+  stow(): boolean;
+  buyGood(id: string): boolean;
+  swapGood(give: string, take: string): boolean;
   burst(at: [number, number, number], power: number, color: string): void;
   reset(): void;
 }
@@ -84,6 +109,10 @@ export const useGame = create<State>((set, get) => ({
   lab: freshLab(),
   near: null,
   warp: null,
+  where: 'island',
+  door: null,
+  sel: null,
+  tight: false,
   fx: { n: 0, at: [0, 0, 0], power: 0, color: '#fff' },
   banner: null,
   open: (panel) => set({ panel }),
@@ -137,9 +166,55 @@ export const useGame = create<State>((set, get) => ({
     get().patch((v) => ({ bits: v.bits - PRICE[i.rarity], items: [...v.items, id] }));
     return true;
   },
+  go: (to) => {
+    const from = get().where, home = get().save.town.town.find((p) => p.id === 'home')!;
+    // 家から出たときは扉の前、それ以外は舟の前に立つ
+    const a = (home.r * Math.PI) / 2, at = to === 'island' ? [0, 17.4] : to === 'home' ? [0, 3] : from === 'home' ? [home.x + Math.sin(a) * 2.3, home.z + Math.cos(a) * 2.3] : [0, 10];
+    control.pos.set(at[0]!, 0, at[1]!);
+    control.ry = to === 'town' && from === 'home' ? a : Math.PI;
+    control.target = control.onArrive = null;
+    control.snap = true;
+    control.view.set(home.x, 0, home.z + 3);
+    set({ where: to, door: null, near: null, sel: null, panel: null, banner: null });
+  },
+  town: (f) => {
+    const s = get().save, t = f(s.town, s);
+    if (t) get().patch(() => ({ town: t }));
+    return !!t;
+  },
+  putDown: (id) => {
+    const s = get().save, w = get().where;
+    if (w === 'island') return false;
+    const r = put(s.town, s, w, id, w === 'town' ? control.view.x : 0, w === 'town' ? control.view.z : 0);
+    if (!r) return false;
+    get().patch(() => ({ town: r.town }));
+    set({ sel: r.u, tight: false });
+    return true;
+  },
+  moveTo: (x, z) => {
+    const { where: w, sel } = get();
+    return w !== 'island' && sel !== null && get().town((t) => move(t, w, sel, x, z));
+  },
+  rotate: () => {
+    const { where: w, sel } = get();
+    return w !== 'island' && sel !== null && get().town((t) => turn(t, w, sel));
+  },
+  stow: () => {
+    const { where: w, sel } = get();
+    const ok = w !== 'island' && sel !== null && get().town((t) => away(t, w, sel));
+    if (ok) set({ sel: null });
+    return ok;
+  },
+  buyGood: (id) => {
+    const s = get().save;
+    if (!canBuy(s.town, s.bits, id)) return false;
+    get().patch((v) => ({ bits: v.bits - priceOf(id), town: { ...v.town, own: { ...v.town.own, [id]: (v.town.own[id] ?? 0) + 1 } } }));
+    return true;
+  },
+  swapGood: (give, take) => get().town((t, s) => swap(t, s, give, take)),
   burst: (at, power, color) => set({ fx: { n: get().fx.n + 1, at, power, color } }),
   reset: () => {
     get().patch(emptySave);
-    set({ panel: { kind: 'title' }, lab: freshLab(), near: null });
+    set({ panel: { kind: 'title' }, lab: freshLab(), near: null, where: 'island', door: null, sel: null });
   },
 }));

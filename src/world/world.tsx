@@ -12,6 +12,8 @@ import { AREA, CENTER, RADIUS, resolve, scatter, STAND, type Spot } from './layo
 import { ECHO_AT, Echoes, Fireworks, Lamps, Landmark, Plaza } from './landmarks';
 import { Ball, Box, Label, leafy, Pole, toon } from './parts';
 import { Person } from './person';
+import { Boat, Home, Pan, Town, townCamera, useTownDoor } from './town';
+import { walk } from '../engine/town';
 
 export type Time = 'day' | 'evening' | 'night';
 const SKY: Record<Time, { sky: string; sea: string; sun: string; sunI: number; hemi: string; hemiI: number }> = {
@@ -126,13 +128,13 @@ function Core({ on }: { on: boolean }) {
   );
 }
 
-function Sea({ color }: { color: string }) {
+function Sea({ color, foam }: { color: string; foam: boolean }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => ref.current?.children.forEach((c, i) => c.scale.setScalar(1 + Math.sin(clock.elapsedTime * 0.7 + i * 2) * 0.012)));
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.72}><planeGeometry args={[900, 900]} /><meshBasicMaterial color={color} /></mesh>
-      <group ref={ref} position={[CENTER[0], -0.7, CENTER[1]]}>
+      <group ref={ref} visible={foam} position={[CENTER[0], -0.7, CENTER[1]]}>
         {[1.2, 3].map((d, i) => <mesh key={d} rotation-x={-Math.PI / 2}><ringGeometry args={[RADIUS + 2 + d, RADIUS + 2.35 + d, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.4 - i * 0.18} depthWrite={false} /></mesh>)}
       </group>
     </>
@@ -218,6 +220,7 @@ export const echoCount = (mem: Parameters<typeof dueList>[0]): number => Math.mi
 const SPEED = 5.2;
 const NEAR = 2.3;
 function Player() {
+  const where = useGame((s) => s.where);
   const look = useGame((s) => s.save.look);
   const zone = useRef<PlaceId | null>(null);
   const echo = useRef(0);
@@ -227,10 +230,12 @@ function Player() {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const walking = useRef(false);
+  const door = useTownDoor();
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const g = useGame.getState();
     if (g.warp) {
+      if (g.where !== 'island') g.go('island');
       const [x, z] = STAND[g.warp];
       control.pos.set(x, 0, z + 1.8);
       control.ry = Math.PI;
@@ -257,14 +262,20 @@ function Player() {
     walking.current = l > 0.05;
     if (walking.current) {
       const s = (SPEED * Math.min(1, l)) / l;
-      const [x, z] = resolve(control.pos.x + vx * s * dt, control.pos.z + vz * s * dt);
+      const nx = control.pos.x + vx * s * dt, nz = control.pos.z + vz * s * dt;
+      const [x, z] = g.where === 'island' ? resolve(nx, nz) : walk(g.save.town, g.where, nx, nz);
       control.pos.set(x, 0, z);
       control.ry = Math.atan2(vx, vz);
     }
     group.current!.position.copy(control.pos);
     const diff = ((control.ry - inner.current!.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     inner.current!.rotation.y += diff * Math.min(1, dt * 14);
-    group.current!.visible = !FOCUS(g.panel);
+    group.current!.visible = !FOCUS(g.panel) && g.panel?.kind !== 'design';
+    door();
+    if (g.where !== 'island') {
+      zone.current = null;
+      return;
+    }
     // 場所に入ったら、名前を出して地図に記録する
     const here = PLACES.find((p) => Math.hypot(control.pos.x - AREA[p.id][0], control.pos.z - AREA[p.id][1]) < 8.2)?.id ?? null;
     if (here !== zone.current) {
@@ -293,7 +304,7 @@ function Player() {
     <>
       <group ref={group}><group ref={inner}><Person look={look} walking={walking} /></group></group>
       <Trail walking={walking} />
-      <Echoes n={due} />
+      {where === 'island' && <Echoes n={due} />}
     </>
   );
 }
@@ -334,14 +345,15 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
   const at = useRef(new THREE.Vector3(0, 1, 12));
   const to = useRef({ p: new THREE.Vector3(), t: new THREE.Vector3() });
   useFrame(({ clock, scene }, dt) => {
-    const { panel } = useGame.getState();
+    const { panel, where } = useGame.getState();
     // 全体マップは、かすませない
     const fog = scene.fog as THREE.Fog | null;
     if (fog) [fog.near, fog.far] = panel?.kind === 'map' ? [900, 1000] : [100, 340];
     const tall = size.width / size.height < 0.95;
     const { p, t } = to.current;
     const focus = FOCUS(panel);
-    if (panel?.kind === 'map') {
+    if (where !== 'island' && panel?.kind !== 'avatar') townCamera(p, t, size.width / size.height, size.height);
+    else if (panel?.kind === 'map') {
       const A = size.width / size.height, V = 2 * Math.tan((18 * Math.PI) / 180);
       const dist = Math.max(66 / (V * A), 74 / V);
       t.set(0, 0, CENTER[1] + (tall ? 3 : 4));
@@ -384,16 +396,18 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
     sun.current!.target.position.copy(at.current);
     sun.current!.target.updateMatrixWorld();
   });
-  const sky = SKY[control.time];
+  const home = useGame((s) => s.where === 'home'), island = useGame((s) => s.where === 'island');
+  // 家の中は、いつでも明るい
+  const sky = SKY[home ? 'day' : control.time], back = home ? '#22314f' : sky.sky;
   return (
     <>
-      <color attach="background" args={[sky.sky]} />
-      <fog attach="fog" args={[sky.sky, 100, 340]} />
+      <color attach="background" args={[back]} />
+      <fog attach="fog" args={[back, 100, 340]} />
       <hemisphereLight args={[sky.hemi, '#c9b892', sky.hemiI]} />
       <directionalLight ref={sun} color={sky.sun} intensity={sky.sunI} castShadow={quality === 'high'} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.04}>
         <orthographicCamera attach="shadow-camera" args={[-17, 17, 17, -17, 1, 60]} />
       </directionalLight>
-      <Sea color={sky.sea} />
+      {!home && <Sea color={sky.sea} foam={island} />}
     </>
   );
 }
@@ -407,15 +421,23 @@ function Dev() {
 }
 
 export function World() {
-  const quality = useGame((s) => s.save.settings.quality);
+  const quality = useGame((s) => s.save.settings.quality), where = useGame((s) => s.where);
   return (
     <Canvas key={quality} shadows={quality === 'high'} dpr={quality === 'high' ? [1, 2] : 1} camera={{ fov: 36, near: 0.3, far: 420, position: [0, 21, 34] }} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
       <Rig quality={quality} />
-      <Ground onWalk={(x, z) => !useGame.getState().panel && control.walkTo(x, z)} />
-      <Areas />
-      <Plaza />
+      {where === 'island' && (
+        <>
+          <Ground onWalk={(x, z) => !useGame.getState().panel && control.walkTo(x, z)} />
+          <Areas />
+          <Plaza />
+          <Boat at={[2.6, -0.5, 20.6]} />
+        </>
+      )}
+      {where === 'town' && <Town />}
+      {where === 'home' && <Home />}
       <Fireworks />
       <Player />
+      <Pan />
       {import.meta.env.DEV && <Dev />}
     </Canvas>
   );

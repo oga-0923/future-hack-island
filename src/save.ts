@@ -1,6 +1,7 @@
 import type { SubjectId } from './content/types';
 import type { Memory } from './engine/review';
 import { freshPlace, type PlaceState } from './engine/run';
+import { freshTown, readTown, type Town } from './engine/town';
 
 export interface Look {
   skin: string;
@@ -33,12 +34,14 @@ export interface Save {
   items: string[];
   best: number;
   clears: number;
+  /** 自分の町 */
+  town: Town;
   settings: { sound: boolean; music: boolean; quality: 'high' | 'low'; restNotice: boolean; calm: boolean };
 }
 export const emptySave = (): Save => ({
   v: 2, started: false, nickname: '', look: { skin: '#f0c7a0', hair: 'short', hairColor: '#2f2622', top: '#f2f4f8', bottom: '#2b3a55', extra: 'none' }, trail: 'none',
   booted: {}, met: {}, found: {}, places: Object.fromEntries(PLACE_IDS.map((p) => [p, freshPlace()])) as Record<PlaceId, PlaceState>,
-  first: {}, mem: {}, bits: 0, items: [], best: 0, clears: 0,
+  first: {}, mem: {}, bits: 0, items: [], best: 0, clears: 0, town: freshTown(),
   settings: { sound: true, music: true, quality: 'high', restNotice: true, calm: false },
 });
 const OLD_UNITS: Record<string, PlaceId> = { linear: 'math', ohm: 'science', market: 'social', argument: 'japanese', comparison: 'english' };
@@ -50,7 +53,7 @@ export function readSave(raw: string | null): Save {
     // 前の版: 姿と、動かした装置だけを引きつぐ
     if (d?.v === 1) return { ...e, started: d.started ?? false, nickname: d.nickname ?? '', look: { ...e.look, ...d.look }, booted: Object.fromEntries(Object.keys(d.labs ?? {}).flatMap((k) => (OLD_UNITS[k] ? [[OLD_UNITS[k], true]] : []))) };
     if (d?.v !== 2) return e;
-    return { ...e, ...d, v: 2, look: { ...e.look, ...d.look }, places: { ...e.places, ...d.places }, settings: { ...e.settings, ...d.settings } };
+    return { ...e, ...d, v: 2, look: { ...e.look, ...d.look }, places: { ...e.places, ...d.places }, town: readTown(d.town), settings: { ...e.settings, ...d.settings } };
   } catch {
     return e;
   }

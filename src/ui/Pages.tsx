@@ -79,7 +79,7 @@ export function MapView() {
   );
 }
 
-const KIND = { wear: '身につける', trail: '足あと', plaza: '広場' } as const;
+const KIND = { wear: '身につける', trail: '足あと', plaza: '広場と町' } as const;
 export function Items() {
   const { save, buy } = useGame();
   return (
@@ -87,7 +87,7 @@ export function Items() {
       <section className="stats">
         <p><small>ビット</small><b>{save.bits}</b></p><p><small>最高連鎖</small><b>{save.best}</b></p><p><small>クリア</small><b>{save.clears}</b></p><p><small>集めた数</small><b>{save.items.length}<span>/{ITEMS.length}</span></b></p>
       </section>
-      <p className="fine">クリアのたびに、カプセルから1つ出ます。同じものは出ません。待ちきれないときは、ビットで選んで手に入れられます。</p>
+      <p className="fine">クリアのたびに、カプセルから1つ出ます。同じものは出ません。待ちきれないときは、ビットで選んで手に入れられます。集めたものは、マイタウンにも飾れます。</p>
       <ul className="items">
         {ITEMS.map((i) => {
           const own = save.items.includes(i.id), price = PRICE[i.rarity];
@@ -124,11 +124,11 @@ export function Settings() {
   );
 }
 
-export function Page({ title, children }: { title: string; children: React.ReactNode }) {
+export function Page({ title, back = '島に戻る', children }: { title: string; back?: string; children: React.ReactNode }) {
   const open = useGame((s) => s.open);
   return (
     <div className="full" role="dialog" aria-label={title}>
-      <header className="bar"><span>{title}</span><button className="ghost" autoFocus onClick={() => open(null)}>島に戻る</button></header>
+      <header className="bar"><span>{title}</span><button className="ghost" autoFocus onClick={() => open(null)}>{back}</button></header>
       <div className="page">{children}</div>
     </div>
   );

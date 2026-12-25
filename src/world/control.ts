@@ -5,6 +5,8 @@ const h = new Date().getHours();
 /** 歩く操作と、主人公の位置（毎フレーム変わるので、画面の状態とは分ける） */
 export const control = {
   pos: new Vector3(0, 0, 9),
+  /** 町をつくるとき、画面のまん中に見る所 */
+  view: new Vector3(0, 0, 0),
   ry: Math.PI,
   target: null as Vector3 | null,
   onArrive: null as (() => void) | null,
