@@ -189,6 +189,19 @@ function Crown({ id, on }: { id: PlaceId; on: boolean }) {
   );
 }
 
+/** ALL CLEAR で立つ、空まで届く光の柱。建物を隠さないよう、てっぺんから上に立てる */
+const PILLAR: Record<PlaceId, [number, number, number]> = { math: [-6.4, 7.6, -1.6], science: [-6.4, 12.6, -1.8], social: [0, 8, -4.6], japanese: [0, 4.6, -0.4], english: [0, 9, 0] };
+function Pillar({ id, color }: { id: PlaceId; color: string }) {
+  return (
+    <group position={PILLAR[id]}>
+      {[[1, 0.55, color], [0.34, 0.75, '#ffffff']].map(([r, op, c], i) => (
+        <mesh key={c} position-y={22} renderOrder={i}><cylinderGeometry args={[r as number, (r as number) * 0.55, 44, 28, 1, true]} /><meshBasicMaterial color={c as string} transparent opacity={op as number} depthWrite={false} toneMapped={false} fog={false} /></mesh>
+      ))}
+      <Spin speed={0.9}>{Array.from({ length: 24 }, (_, i) => <mesh key={i} material={toon(i % 2 ? color : GOLD, 0.9)} position={[Math.cos(i * 0.7) * 1.7, i * 0.6, Math.sin(i * 0.7) * 1.7]}><octahedronGeometry args={[0.2]} /></mesh>)}</Spin>
+    </group>
+  );
+}
+
 export function Landmark({ id, lv, on, color }: { id: PlaceId; lv: number; on: boolean; color: string }) {
   return (
     <Pop key={lv}>
@@ -198,6 +211,7 @@ export function Landmark({ id, lv, on, color }: { id: PlaceId; lv: number; on: b
       {id === 'japanese' && <BridgeDeco lv={lv} on={on} />}
       {id === 'english' && <TowersDeco lv={lv} color={color} />}
       {lv > 3 && <Crown id={id} on={on} />}
+      {lv > 4 && <Pillar id={id} color={color} />}
     </Pop>
   );
 }

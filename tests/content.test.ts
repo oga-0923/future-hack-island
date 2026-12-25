@@ -5,6 +5,7 @@ import { READY, SETS, setsOf } from '../src/content/sets';
 import { correctText, judge, parseNumber } from '../src/engine/judge';
 
 const all = SETS.flatMap((s) => s.problems);
+const ints = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 /** 手で書いた答えとは別に、式から計算し直した値 */
 const CHECK: Record<string, number> = {
   'm1-sign-1': -3 + 5, 'm1-sign-2': 4 - 9, 'm1-sign-3': -6 + -7, 'm1-sign-4': -4 * -5, 'm1-sign-5': 36 / -9, 'm1-sign-6': 5 - -8, 'm1-sign-7': -(3 ** 2) + 10,
@@ -28,20 +29,30 @@ const CHECK: Record<string, number> = {
   'm3-tri-1': Math.hypot(3, 4), 'm3-tri-2': Math.sqrt(13 ** 2 - 5 ** 2), 'm3-tri-5': Math.hypot(4 - 1, 6 - 2), 'm3-tri-8': 50 / (5 / 40),
   's3-move-1': 3 + 4, 's3-move-2': Math.hypot(3, 4), 's3-move-5': 4 / 0.1, 's3-energy-1': 20 * 3, 's3-energy-2': 60 / 4, 's3-acid-8': (15 / 10) * 30, 's3-star-2': 360 / 24,
   'g3-postwar-3': 1946 + 1, 'g3-gov-2': 4, 'j3-poem-1': 5 + 7 + 5 + 7 + 7,
+  'h1-form-4': 5 ** 2 - 2 * 3, 'h1-form-8': 5 - 4, 'h1-logic-2': new Set([1, 2, 3, 4, 3, 4, 5]).size, 'h1-logic-3': 40 - (25 + 20 - 10),
+  'h1-ineq-5': 3 + 5, 'h1-ineq-6': ints(-10, 10).filter((x) => Math.abs(x) < 4).length, 'h1-ineq-7': Math.max(...ints(0, 20).filter((x) => 120 * x + 100 <= 1000)), 'h1-ineq-8': ints(1, 30).find((x) => 600 + 80 * x < 200 * x)!,
+  'h1-parab-3': Math.min(...ints(-9, 9).map((x) => x * x - 6 * x + 10)), 'h1-parab-4': Math.max(...ints(-9, 9).map((x) => -x * x + 4 * x + 1)), 'h1-parab-5': Math.max(...[0, 1, 2, 3].map((x) => x * x - 2 * x)), 'h1-parab-6': (-4) ** 2 - 4 * 4 === 0 ? 1 : -1, 'h1-parab-8': Math.max(...ints(1, 9).map((x) => x * (10 - x))),
+  'h1-trig-2': Math.sin(Math.PI / 6), 'h1-trig-3': Math.tan(Math.PI / 4), 'h1-trig-5': Math.sqrt(1 - 0.6 ** 2), 'h1-trig-6': 100 * Math.sin(Math.PI / 6), 'h1-trig-7': 0.5 * 6 * 8 * Math.sin(Math.PI / 6), 'h1-trig-8': Math.sqrt(25 + 64 - 80 * Math.cos(Math.PI / 3)),
+  'h1-count-1': 5 * 4 * 3 * 2, 'h1-count-2': 5 * 4 * 3, 'h1-count-3': (5 * 4 * 3) / 6, 'h1-count-4': (4 * 3 * 2) / 4, 'h1-count-8': ints(100, 555).filter((x) => { const d = [...String(x)]; return x % 2 === 0 && new Set(d).size === 3 && d.every((k) => k >= '1' && k <= '5'); }).length,
+  'h2-speed-1': (10 - 2) / 4, 'h2-speed-2': 3 * 5, 'h2-speed-3': 0.5 * 2 * 6 ** 2, 'h2-speed-4': 4 * 3 + 0.5 * 2 * 3 ** 2, 'h2-speed-6': 9.8 * 2, 'h2-speed-7': 5 + 1,
+  'h2-force-1': 2 * 3, 'h2-force-2': 20 / 4, 'h2-force-3': 5 * 9.8, 'h2-force-4': (10 - 4) / 2, 'h2-force-8': 60,
+  'h2-mole-1': 1 * 2 + 16, 'h2-mole-2': 12 + 16 * 2, 'h2-mole-3': 36 / 18, 'h2-mole-4': 0.5 * 32, 'h2-mole-5': 22.4 * 2, 'h2-mole-6': 3 / 6, 'h2-mole-7': 4 / 2, 'h2-mole-8': (6 / 12) * 44,
+  'h2-dna-2': (100 - 30 * 2) / 2, 'h2-dna-5': 90 / 3, 'h2-earth-2': (8 * 1e6) / 1e5, 'h2-earth-6': (360 / 7.2) * 900, 'h2-earth-7': 1.5e8 / 3e5,
+  'h3-law-3': 8, 'h3-law-4': 20 + (30 - 20) + (50 - 30), 'h3-law-8': 8 * 5,
   'linear-2': -2 * 3 + 5, 'linear-4': (9 - 3) / (4 - 1), 'linear-5': 3 - 2, 'linear-6': (40 - 10) / 3, 'linear-7': (7 - 1) / (1 + 2), 'linear-8': (1000 - 400) / (35 - 20),
   'ohm-2': 6 / 20, 'ohm-3': 15 * 0.4, 'ohm-5': 6 / 30, 'ohm-6': 6 / 10 + 6 / 30, 'ohm-7': 500 / 100, 'ohm-8': 1 / (1 / 20 + 1 / 30), 'market-6': 40 - 20, 'argument-5': '私は/昨日/図書館で/本を/借りた'.split('/').length,
 };
 
 describe('ロックの中身', () => {
-  it('Phase 1〜3 は、5か所それぞれに6セット。1セットは必ず8つ', () => {
-    for (const p of PLACES) for (const ph of [1, 2, 3] as const) expect(setsOf(p.id, ph), `${p.id} ${ph}`).toHaveLength(6);
+  it('Phase 1〜4 は、5か所それぞれに6セット。1セットは必ず8つ', () => {
+    for (const p of PLACES) for (const ph of [1, 2, 3, 4] as const) expect(setsOf(p.id, ph), `${p.id} ${ph}`).toHaveLength(6);
     expect(setsOf('math', 2).map((s) => s.id)).toEqual(['m2-expr', 'm2-pair', 'linear', 'm2-angle', 'm2-twin', 'm2-chance']);
     expect(setsOf('social', 3).map((s) => s.id)).toEqual(['g3-wars', 'g3-postwar', 'g3-rights', 'g3-gov', 'market', 'g3-world']);
     for (const s of SETS) {
       expect(s.problems, s.id).toHaveLength(8);
       expect(s.rules, s.id).toHaveLength(3);
     }
-    expect(READY).toEqual({ 1: true, 2: true, 3: true, 4: false });
+    expect(READY).toEqual({ 1: true, 2: true, 3: true, 4: true, 5: false });
   });
   it('IDが重ならず、理由が書いてある', () => {
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length);

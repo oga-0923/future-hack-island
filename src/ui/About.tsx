@@ -17,17 +17,17 @@ export function About() {
           <div key={p.id} className="topic">
             <h4>{p.name}：{SUBJECT[p.id]}</h4>
             <p className="fine">{p.resident.name}のモデル：{p.model}</p>
-            {([1, 2, 3] as Phase[]).map((ph) => {
+            {([1, 2, 3, 4] as Phase[]).map((ph) => {
               const sets = setsOf(p.id, ph);
               if (!sets.length) return null;
               const cur = save.places[p.id], m = missed(p.id, ph, save.first);
-              return <div key={ph}><p><b>Phase {ph}（中学{ph}年の範囲）</b>{!READY[ph] && ' 制作中'}</p><ul>{sets.map((s) => <li key={s.id} className={cur.cleared.includes(s.id) ? 'ok' : ''}>{s.topic}<small>「{s.code}」{cur.cleared.includes(s.id) ? ' 全問正解ずみ' : ''}</small></li>)}</ul>{m.length > 0 && <p className="fine">初めて見たときに間違えた問題：{m.length}問</p>}</div>;
+              return <div key={ph}><p><b>Phase {ph}（{ph === 4 ? '中学の知識で考えられる、高校1年の内容' : `中学${ph}年の範囲`}）</b>{!READY[ph] && ' 制作中'}</p><ul>{sets.map((s) => <li key={s.id} className={cur.cleared.includes(s.id) ? 'ok' : ''}>{s.topic}<small>「{s.code}」{cur.cleared.includes(s.id) ? ' 全問正解ずみ' : ''}</small></li>)}</ul>{m.length > 0 && <p className="fine">初めて見たときに間違えた問題：{m.length}問</p>}</div>;
             })}
           </div>
         ))}
       </section>
       <section><h3>進み方</h3>
-        <p>1セットは8問です。1回で全問正解すると、次に話しかけたとき別の範囲になります。Phase の全セットを終えると、初見で間違えた問題だけを8問ずつ解き直し、それも終えると次の Phase に進みます。Phase 4（中学の知識で考えられる高校1年の内容）は、これから作ります。解いた問題は、日をおいて島に「残響」として戻ります（間隔をあけた復習）。</p>
+        <p>1セットは8問です。1回で全問正解すると、次に話しかけたとき別の範囲になります。Phase の全セットを終えると、初見で間違えた問題だけを8問ずつ解き直し、それも終えると次の Phase に進みます。Phase 4 は、高校1年の内容を、画面の「スキャン」で見られる決まりと中学の知識で考える形にしたものです。解いた問題は、日をおいて島に「残響」として戻ります（間隔をあけた復習）。</p>
       </section>
       <section><h3>安心して遊んでもらうために</h3>
         <ul className="plain">

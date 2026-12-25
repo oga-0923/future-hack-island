@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GUIDE, PLACES } from '../content/places';
 import { problem, setsOf } from '../content/sets';
+import type { Phase } from '../content/types';
 import { dueList } from '../engine/review';
 import { useGame, type Panel, type PlaceId } from '../store';
 import { DEVICES } from './devices';
@@ -147,7 +148,8 @@ function Areas() {
     <>
       {PLACES.map((p) => {
         const Device = DEVICES[p.id], [x, z] = AREA[p.id], done = !!save.booted[p.id], st = save.places[p.id];
-        const total = setsOf(p.id, st.phase).length, lit = setsOf(p.id, st.phase).filter((s) => st.cleared.includes(s.id)).length;
+        // 全部開け終えたあとは、最後の PHASE の明かりを灯したままにする
+        const own = setsOf(p.id, Math.min(st.phase, 4) as Phase), total = own.length, lit = own.filter((s) => st.cleared.includes(s.id)).length;
         // PHASE UP の演出では、変わる瞬間まで前の姿を見せる
         const lv = panel?.kind === 'phaseup' && panel.place === p.id ? panel.from : st.phase;
         return (

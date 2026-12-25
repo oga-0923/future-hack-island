@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { GUIDE, place, PLACES } from '../content/places';
-import { toPhaseUp } from '../engine/run';
+import { goalName, phaseName, toPhaseUp } from '../engine/run';
 import { useGame } from '../store';
 import { control } from '../world/control';
 import { World } from '../world/world';
@@ -77,7 +77,7 @@ export function App() {
         <>
           <Hud />
           <Joystick />
-          {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>PHASE {save.places[banner.id].phase}</small>}</p>}
+          {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
           {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
         </>
       )}
@@ -108,7 +108,7 @@ function Hud() {
         {goal && (
           <button className="goal-chip" style={{ '--c': goal.p.color } as React.CSSProperties} onClick={() => useGame.setState({ warp: goal.p.id })}>
             <small>{goal.p.name}</small>
-            <b>PHASE UP まで あと{goal.b!.total - goal.b!.done}</b>
+            <b>{goalName(save.places[goal.p.id].phase)} まで あと{goal.b!.total - goal.b!.done}</b>
             <span>{Array.from({ length: goal.b!.total }, (_, i) => <i key={i} className={i < goal.b!.done ? 'on' : ''} />)}</span>
           </button>
         )}

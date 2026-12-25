@@ -1,6 +1,7 @@
 /** 場所のID。教科は画面に出さない（保護者・先生向けのページだけに書く） */
 export type SubjectId = 'math' | 'science' | 'social' | 'japanese' | 'english';
-export type Phase = 1 | 2 | 3 | 4;
+/** 5 は、すべて開け終えた「ALL CLEAR」。中身はない */
+export type Phase = 1 | 2 | 3 | 4 | 5;
 
 interface ProblemBase {
   id: string;

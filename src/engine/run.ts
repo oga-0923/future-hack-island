@@ -6,6 +6,11 @@ import { problem, READY, setsOf } from '../content/sets';
 import type { LockSet, Phase, SubjectId } from '../content/types';
 
 export const SIZE = 8;
+/** すべて開け終えた状態 */
+export const LAST: Phase = 5;
+export const phaseName = (p: Phase): string => (p === LAST ? 'ALL CLEAR' : `PHASE ${p}`);
+/** つぎに待っている変化の名前 */
+export const goalName = (p: Phase): string => (p === LAST - 1 ? 'ALL CLEAR' : 'PHASE UP');
 export interface PlaceState {
   phase: Phase;
   /** CLEAR したセットのID */
@@ -40,13 +45,13 @@ export function next(place: SubjectId, s: PlaceState, first: Record<string, bool
 export function advance(place: SubjectId, s: PlaceState, n: Next, first: Record<string, boolean>): { state: PlaceState; up: boolean } {
   if (n.kind === 'fog') return { state: s, up: false };
   const after: PlaceState = n.kind === 'set' ? { ...s, cleared: [...s.cleared, n.set.id] } : { ...s, rematch: s.rematch + 1 };
-  if (READY[s.phase] && s.phase < 4 && next(place, after, first).kind === 'fog') return { state: { ...after, phase: (s.phase + 1) as Phase, rematch: 0 }, up: true };
+  if (READY[s.phase] && s.phase < LAST && next(place, after, first).kind === 'fog') return { state: { ...after, phase: (s.phase + 1) as Phase, rematch: 0 }, up: true };
   return { state: after, up: false };
 }
 
 /** PHASE UP までの残り（再戦もふくむ）。先がまだ用意されていなければ null */
 export function toPhaseUp(place: SubjectId, s: PlaceState, first: Record<string, boolean>): { done: number; total: number } | null {
-  if (!READY[s.phase] || s.phase === 4) return null;
+  if (!READY[s.phase] || s.phase === LAST) return null;
   const sets = setsOf(place, s.phase), done = sets.filter((x) => s.cleared.includes(x.id)).length;
   // 再戦の数は、セットを全部終えてから足す（途中で残りが増えて見えないように）
   const re = done === sets.length ? chunks(missed(place, s.phase, first)).length : 0;

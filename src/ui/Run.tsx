@@ -5,7 +5,7 @@ import { place } from '../content/places';
 import { problem, setOf } from '../content/sets';
 import type { Problem } from '../content/types';
 import { correctText, judge, shuffle, type Answer } from '../engine/judge';
-import { cheer, toPhaseUp } from '../engine/run';
+import { cheer, goalName, LAST, phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type Panel, type Win } from '../store';
 import { AREA } from '../world/layout';
 import { Confetti } from './Confetti';
@@ -222,7 +222,7 @@ function Clear({ run, lucky, total }: { run: RunPanel; lucky: boolean; total: nu
         )}
         {step >= 2 && ready && w && (
           <>
-            {w.up ? <p className="omen">島が、ふるえている……</p> : bar && <Gauge done={bar.done} total={bar.total} />}
+            {w.up ? <p className="omen">島が、ふるえている……</p> : bar && <Gauge done={bar.done} total={bar.total} to={goalName(save.places[run.place].phase)} />}
             <button className="main big" autoFocus onClick={() => open(w.up ? { kind: 'phaseup', place: run.place, ...w.up } : null)}>{w.up ? '見届ける' : '島に戻る'}</button>
           </>
         )}
@@ -231,11 +231,11 @@ function Clear({ run, lucky, total }: { run: RunPanel; lucky: boolean; total: nu
   );
 }
 
-export function Gauge({ done, total }: { done: number; total: number }) {
+export function Gauge({ done, total, to }: { done: number; total: number; to: string }) {
   return (
     <div className="gauge">
       <span>{Array.from({ length: total }, (_, i) => <i key={i} className={i < done ? (i === done - 1 ? 'on last' : 'on') : ''} />)}</span>
-      <p>PHASE UP まで あと <b>{total - done}</b></p>
+      <p>{to} まで あと <b>{total - done}</b></p>
     </div>
   );
 }
@@ -265,8 +265,8 @@ export function PhaseUp({ panel }: { panel: Extract<Panel, { kind: 'phaseup' }> 
       {step > 0 && (
         <>
           <Confetti n={step} power={step === 1 ? 2.6 : 1.4} colors={[...PARTY, p.color]} />
-          <h1 aria-label="フェーズアップ！">{['PHASE', 'UP!!'].map((l, r) => <span key={l}>{[...l].map((c, i) => <i key={i} style={{ animationDelay: `${(r * 5 + i) * 0.055}s` }}>{c}</i>)}</span>)}</h1>
-          <p className="num" role="status"><span>PHASE {to - 1}</span><b>PHASE {to}</b></p>
+          <h1 aria-label={to === LAST ? 'オールクリア！' : 'フェーズアップ！'}>{(to === LAST ? ['ALL', 'CLEAR!!'] : ['PHASE', 'UP!!']).map((l, r) => <span key={l}>{[...l].map((c, i) => <i key={i} style={{ animationDelay: `${(r * 5 + i) * 0.055}s` }}>{c}</i>)}</span>)}</h1>
+          <p className="num" role="status">{to === LAST ? <b>{p.name}</b> : <><span>PHASE {to - 1}</span><b>{phaseName(to)}</b></>}</p>
         </>
       )}
       {step === 2 && (

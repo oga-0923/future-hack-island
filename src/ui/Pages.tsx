@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ITEMS, PRICE, RARITY } from '../content/items';
 import { PLACES } from '../content/places';
-import { toPhaseUp } from '../engine/run';
+import { phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type Look } from '../store';
 import { EXTRAS, HAIRS } from '../world/person';
 import { play } from './sound';
@@ -72,7 +72,7 @@ export function MapView() {
         <button onClick={() => go('guide')}><b>広場</b><small>レオナ・ダビ</small></button>
         {PLACES.filter((p) => save.found[p.id]).map((p) => {
           const b = toPhaseUp(p.id, save.places[p.id], save.first);
-          return <button key={p.id} style={{ '--c': p.color } as React.CSSProperties} onClick={() => go(p.id)}><b>{p.name}</b><small>{save.booted[p.id] ? `PHASE ${save.places[p.id].phase}${b ? `・あと${b.total - b.done}` : ''}` : '眠っている'}</small></button>;
+          return <button key={p.id} style={{ '--c': p.color } as React.CSSProperties} onClick={() => go(p.id)}><b>{p.name}</b><small>{save.booted[p.id] ? `${phaseName(save.places[p.id].phase)}${b ? `・あと${b.total - b.done}` : ''}` : '眠っている'}</small></button>;
         })}
       </nav>
     </>
