@@ -30,9 +30,9 @@ export type Panel =
   | { kind: 'talk'; who: PlaceId | 'guide'; fresh?: boolean }
   | { kind: 'lab'; place: PlaceId }
   /** ロックに挑む。step が null なら、島に戻ってきた残響 */
-  | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
+  | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number; /** 開発者画面だけ: 結果の画面から始める */ demo?: 'clear' | 'lucky' | 'near' }
   /** 町や家の中をつくる / 建物のデザイン / ショップ / 交換所 */
-  | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' } | { kind: 'fish' } | { kind: 'bridge' }
+  | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' } | { kind: 'fish'; /** 開発者画面だけ: 釣れたところから始める */ demo?: Catch } | { kind: 'bridge' }
   | { kind: 'friends'; tab?: 'list' | 'groups' | 'add' | 'show' } | { kind: 'profile' } | { kind: 'policy' }
   | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
@@ -66,7 +66,8 @@ export type Curtain = 'door' | 'boat' | 'warp' | 'lock';
 export interface Shift { kind: Curtain; step: 'out' | 'in'; title: string; sub: string; look: Look | null; tip: string }
 
 let lastCaller: string | null = null;
-const KEY = 'future-hack-island';
+/** 開発者画面（dev.html）では、保存先を分けて、ふつうの記録にさわらない */
+const KEY = typeof document !== 'undefined' && document.documentElement.dataset.dev !== undefined ? 'future-hack-island-dev' : 'future-hack-island';
 const load = (): Save => {
   try {
     return readSave(localStorage.getItem(KEY));

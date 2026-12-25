@@ -14,9 +14,9 @@ type Step = 'idle' | 'wait' | 'bite' | 'pull' | 'show';
 const GOLDS = ['#ffd84d', '#fff3b8', '#ffffff'];
 const pct = (n: number) => `${n / 10}%`;
 
-export function FishPanel() {
+export function FishPanel({ demo }: { demo?: Catch }) {
   const { save, open } = useGame();
-  const [step, setStep] = useState<Step>('idle'), [note, setNote] = useState(''), [got, setGot] = useState<Catch | null>(null), [ready, setReady] = useState(false);
+  const [step, setStep] = useState<Step>(demo ? 'show' : 'idle'), [note, setNote] = useState(''), [got, setGot] = useState<Catch | null>(demo ?? null), [ready, setReady] = useState(!!demo && demo.kind !== 'chest');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const to = (s: Step) => { control.rod = s === 'show' ? 'idle' : s; setStep(s); };
   const later = (ms: number, f: () => void) => { clearTimeout(timer.current); timer.current = setTimeout(f, ms); };

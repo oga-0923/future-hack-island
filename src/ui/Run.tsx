@@ -21,10 +21,10 @@ export function Run({ run }: { run: RunPanel }) {
   const { open, answer, burst, patch, save } = useGame();
   const p = place(run.place), [x, z] = AREA[run.place];
   const ids = useMemo(() => shuffle(run.ids, run.seed), [run]);
-  const [res, setRes] = useState<boolean[]>([]);
+  const [res, setRes] = useState<boolean[]>(() => (run.demo ? ids.map((_, i) => run.demo !== 'near' || i > 1) : []));
   const [combo, setCombo] = useState(0);
-  const [lucky, setLucky] = useState(false);
-  const [end, setEnd] = useState(false);
+  const [lucky, setLucky] = useState(run.demo === 'lucky');
+  const [end, setEnd] = useState(!!run.demo);
   /** いまのロックの結果（次へ進むまで） */
   const [hit, setHit] = useState<boolean | null>(null);
   /** ときどき、1つだけ金のロックがまざる */

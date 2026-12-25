@@ -50,6 +50,8 @@ function useKeys() {
   }, []);
 }
 
+const NIGHT = '22時をまわった。体を休めると、今日つかんだ感覚が明日もっと鋭くなる。島は、いつでもここで待っている。';
+export const Rest = ({ msg = NIGHT, close }: { msg?: string; close(): void }) => <div className="toast" role="status"><p>{msg}</p><button onClick={close}>わかった</button></div>;
 /** 25分つづけたときと、22時以降に1回だけ、区切りを提案する（止めはしない） */
 function useRest(): [string | null, () => void] {
   const [msg, setMsg] = useState<string | null>(null);
@@ -61,7 +63,7 @@ function useRest(): [string | null, () => void] {
       const h = new Date().getHours();
       if (!night && (h >= 22 || h < 5)) {
         night = true;
-        setMsg('22時をまわった。体を休めると、今日つかんだ感覚が明日もっと鋭くなる。島は、いつでもここで待っている。');
+        setMsg(NIGHT);
       } else if (min % 25 === 0) setMsg(`${min}分、島にいる。いちど遠くを見て、体を動かそう。戻ってきたときのほうが、うまくいく。`);
     }, 60_000);
     return () => clearInterval(t);
@@ -113,13 +115,13 @@ export function App() {
       {panel?.kind === 'design' && <DesignPanel u={panel.u} />}
       {panel?.kind === 'shop' && <Shop />}
       {panel?.kind === 'swap' && <Swap />}
-      {panel?.kind === 'fish' && <FishPanel />}
+      {panel?.kind === 'fish' && <FishPanel key={panel.demo?.id} demo={panel.demo} />}
       {panel?.kind === 'bridge' && <BridgePanel />}
       {panel?.kind === 'friends' && <Friends key={panel.tab} tab={panel.tab} />}
       {panel?.kind === 'profile' && <Profile />}
       {panel?.kind === 'policy' && <Policy />}
       <Scene />
-      {rest && !busy && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
+      {rest && !busy && <Rest msg={rest} close={closeRest} />}
     </div>
   );
 }

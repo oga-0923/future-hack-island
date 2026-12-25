@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:dev": "tsc --noEmit && vite build -c vite.dev.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "licenses": "node scripts/licenses.mjs"

@@ -22,6 +22,7 @@
 - 島と町は1つの世界に並ぶ。町にいるときの座標は、島の座標から TOWN_Z を引いたもの。橋は `world/bridge.tsx` と `world/layout.ts`
 - 舟のひとことは `content/tips.ts`（24字まで）
 - フレンド・グループ・プロフィール: `engine/social.ts`、`content/profile.ts`、`ui/Friends.tsx`、`ui/Profile.tsx`。合言葉に入れてよいのは、選択式のものだけ
+- 開発者画面: `dev.html` と `src/dev`（`npm run dev` → `/dev.html`、ビルドは `npm run build:dev` → `dist-dev`）。完成した記録は `full.ts`、全画面の一覧は `screens.ts`。**画面や Panel の種類を足したら `screens.ts` にも1行足す**（`tests/dev.test.ts` が抜けを知らせる）。保存先は `future-hack-island-dev` で、ふつうの記録とは別。公開用の `npm run build` には入らない
 
 ## 公開のしかた
 公開先は AMITOA のHPの下（`https://oga-0923.github.io/amitoa-website/hack-island/`）。HPは push するとすぐ公開される。
