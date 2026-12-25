@@ -1,12 +1,8 @@
 // Phase 1（中学1年の範囲）。すべてオリジナル。AIの下書きで、監修前。
-import type { LockSet, Problem, SubjectId } from './types';
+import { c, n, o, setFor } from './make';
+import type { LockSet } from './types';
 
-type P = Problem extends infer T ? (T extends Problem ? Omit<T, 'id'> : never) : never;
-/** 4択: 文、合っているもの、ほか3つ、理由 */
-const c = (q: string, right: string, a: string, b: string, d: string, why: string, table?: string[][]): P => ({ type: 'choice', q, options: [right, a, b, d].map((text) => ({ text })), why, ...(table && { table }) });
-const n = (q: string, answer: number, unit: string, why: string): P => ({ type: 'number', q, answer, why, ...(unit && { unit }) });
-const o = (q: string, parts: string[], why: string): P => ({ type: 'order', q, parts, joiner: ' ', why });
-const set = (place: SubjectId, key: string, code: string, topic: string, rules: string[], ps: P[]): LockSet => ({ id: key, place, phase: 1, code, topic, rules, problems: ps.map((p, i) => ({ ...p, id: `${key}-${i + 1}` }) as Problem) });
+const set = setFor(1);
 
 export const PHASE1: LockSet[] = [
   // ---------------------------------------------------------------- 星見の丘

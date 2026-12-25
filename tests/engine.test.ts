@@ -40,14 +40,23 @@ describe('進み方', () => {
   it('8個に足りなくても、そのまま再戦する', () => expect(play(record(3)).log.slice(-1)).toEqual(['rematch3↑']));
   it('一度ものがさなければ、再戦なしで PHASE UP', () => expect(play(record(0)).log).toEqual(['set8', 'set8', 'set8', 'set8', 'set8', 'set8↑']));
   it('まだそろっていない Phase では、PHASE UP しないで霧になる', () => {
-    let s = play(record(0)).s;
-    const n = next('math', s, {});
-    expect(n.kind).toBe('set');
-    const r = advance('math', s, n, {});
-    expect(r.up).toBe(false);
-    s = r.state;
+    // PHASE 3 は、まだ1か所に1セットだけ
+    const s = { phase: 3 as const, cleared: [], rematch: 0 };
     expect(next('math', s, {}).kind).toBe('fog');
-    expect(toPhaseUp('math', s, {})).toBeNull();
+    const n = next('social', s, {});
+    expect(n.kind).toBe('set');
+    const r = advance('social', s, n, {});
+    expect(r.up).toBe(false);
+    expect(next('social', r.state, {}).kind).toBe('fog');
+    expect(toPhaseUp('social', r.state, {})).toBeNull();
+  });
+  it('PHASE 2 も、のがした分だけ再戦して PHASE 3 へ上がる。PHASE 1 のミスは混ざらない', () => {
+    const two = setsOf('english', 2), miss = two[0]!.problems.map((p) => p.id).concat(two[4]!.problems.slice(0, 1).map((p) => p.id));
+    const first = Object.fromEntries([...miss, 'e1-be-1'].map((id) => [id, false]));
+    let s = { phase: 2 as 1 | 2 | 3, cleared: [] as string[], rematch: 0 };
+    const log: number[] = [];
+    while (s.phase === 2) { const n = next('english', s, first); if (n.kind === 'fog') break; log.push(n.ids.length); if (n.kind === 'rematch') expect(n.ids).not.toContain('e1-be-1'); s = advance('english', s, n, first).state; }
+    expect([log, s.phase]).toEqual([[8, 8, 8, 8, 8, 8, 8, 1], 3]);
   });
   it('残りの表示', () => {
     expect(toPhaseUp('math', freshPlace(), record(9))).toEqual({ done: 0, total: 6 });

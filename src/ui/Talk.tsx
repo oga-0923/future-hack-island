@@ -17,6 +17,7 @@ export function Talk({ who, fresh }: { who: PlaceId | 'guide'; fresh?: boolean }
   const [first] = useState(!save.met[who]);
   const [chat] = useState(() => Math.floor(Math.random() * 3));
   const [i, setI] = useState(0);
+  const say = p ? p.chat[chat + (save.places[p.id].phase > 1 ? 3 : 0)]! : '';
   const on = p ? !!save.booted[p.id] : false;
   const n = p && on ? next(p.id, save.places[p.id], save.first) : null;
   const bar = p && on ? toPhaseUp(p.id, save.places[p.id], save.first) : null;
@@ -32,8 +33,8 @@ export function Talk({ who, fresh }: { who: PlaceId | 'guide'; fresh?: boolean }
     if (!on) return p!.intro;
     if (fresh) return [p!.booted];
     if (n!.kind === 'rematch') return [n!.index === 0 ? '……戻ってきたよ。前に、一度で開かなかったロックたちだ。' : 'まだ少し、残っている。', `今度は${n!.ids.length}つ。ここを抜ければ、何かが変わる気がする。`];
-    if (n!.kind === 'fog') return [p!.chat[chat]!, 'この先は、まだ霧が濃い。道ができたら、いちばんに知らせる。'];
-    return [p!.chat[chat]!];
+    if (n!.kind === 'fog') return [say, 'この先は、まだ霧が濃い。道ができたら、いちばんに知らせる。'];
+    return [say];
   })();
   const last = i === lines.length - 1;
   const seen = () => patch((v) => ({ met: { ...v.met, [who]: true } }));
