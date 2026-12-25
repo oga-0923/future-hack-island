@@ -39,21 +39,22 @@ describe('進み方', () => {
   });
   it('8個に足りなくても、そのまま再戦する', () => expect(play(record(3)).log.slice(-1)).toEqual(['rematch3↑']));
   it('一度ものがさなければ、再戦なしで PHASE UP', () => expect(play(record(0)).log).toEqual(['set8', 'set8', 'set8', 'set8', 'set8', 'set8↑']));
-  it('まだそろっていない Phase では、PHASE UP しないで霧になる', () => {
-    // PHASE 3 は、まだ1か所に1セットだけ
-    const s = { phase: 3 as const, cleared: [], rematch: 0 };
-    expect(next('math', s, {}).kind).toBe('fog');
-    const n = next('social', s, {});
-    expect(n.kind).toBe('set');
-    const r = advance('social', s, n, {});
-    expect(r.up).toBe(false);
-    expect(next('social', r.state, {}).kind).toBe('fog');
-    expect(toPhaseUp('social', r.state, {})).toBeNull();
+  it('まだそろっていない Phase（PHASE 4）では、霧になる', () => {
+    const s = { phase: 4 as const, cleared: [], rematch: 0 };
+    for (const id of ['math', 'social'] as const) {
+      expect(next(id, s, {}).kind).toBe('fog');
+      expect(toPhaseUp(id, s, {})).toBeNull();
+    }
+  });
+  it('PHASE 3 も、同じように PHASE 4 へ上がる。先に市場を終えていた人は、残りの5つから', () => {
+    let s = { phase: 3 as 1 | 2 | 3 | 4, cleared: ['market'], rematch: 0 }, i = 0;
+    while (s.phase === 3 && i < 20) { const n = next('social', s, {}); if (n.kind === 'fog') break; s = advance('social', s, n, {}).state; i++; }
+    expect([i, s.phase]).toEqual([5, 4]);
   });
   it('PHASE 2 も、のがした分だけ再戦して PHASE 3 へ上がる。PHASE 1 のミスは混ざらない', () => {
     const two = setsOf('english', 2), miss = two[0]!.problems.map((p) => p.id).concat(two[4]!.problems.slice(0, 1).map((p) => p.id));
     const first = Object.fromEntries([...miss, 'e1-be-1'].map((id) => [id, false]));
-    let s = { phase: 2 as 1 | 2 | 3, cleared: [] as string[], rematch: 0 };
+    let s = { phase: 2 as 1 | 2 | 3 | 4, cleared: [] as string[], rematch: 0 };
     const log: number[] = [];
     while (s.phase === 2) { const n = next('english', s, first); if (n.kind === 'fog') break; log.push(n.ids.length); if (n.kind === 'rematch') expect(n.ids).not.toContain('e1-be-1'); s = advance('english', s, n, first).state; }
     expect([log, s.phase]).toEqual([[8, 8, 8, 8, 8, 8, 8, 1], 3]);

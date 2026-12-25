@@ -22,19 +22,26 @@ const CHECK: Record<string, number> = {
   'm2-angle-1': 70, 'm2-angle-2': 180 - 50 - 60, 'm2-angle-3': 45 + 65, 'm2-angle-4': 180 * (6 - 2), 'm2-angle-5': (180 * (8 - 2)) / 8, 'm2-angle-6': 360, 'm2-angle-7': 1080 / 180 + 2, 'm2-angle-8': 360 / 30,
   'm2-twin-3': (180 - 40) / 2, 'm2-twin-5': 180 - 110, 'm2-chance-4': (4 * 3) / 2, 'm2-chance-5': 4 * 3, 'm2-chance-7': [2, 4, 5, 7, 8, 10, 13].filter((x) => x < 7)[1]!, 'm2-chance-8': 10 - 4,
   's2-mass-2': 2 + 2 / 4, 's2-mass-3': (1.5 * 2) / 3, 's2-mass-4': 2 + 50 - 0.8, 's2-mass-8': (5 * 4) / 5, 's2-sky-1': (12 / 20) * 100, 's2-sky-8': 600 / 0.2, 'g2-shape-4': 1 + 1 + 2 + 43, 'g2-shape-8': (4 * 25000) / 100,
+  'm3-root-7': Math.floor(Math.sqrt(10)), 'm3-factor-7': 101 * 99, 'm3-quad-6': (1 + Math.sqrt(1 + 48)) / 2, 'm3-quad-7': (-1 + Math.sqrt(1 + 4 * 56)) / 2, 'm3-quad-8': (3 + Math.sqrt(9 + 160)) / 2,
+  'm3-curve-1': 2 * 3 ** 2, 'm3-curve-2': 12 / 2 ** 2, 'm3-curve-3': -((-4) ** 2), 'm3-curve-5': (3 ** 2 - 1 ** 2) / (3 - 1), 'm3-curve-7': 5 * 3 ** 2, 'm3-curve-8': 6 * (60 / 30) ** 2,
+  'm3-shadow-1': (6 / 2) * 3, 'm3-shadow-2': 3 ** 2, 'm3-shadow-3': 2 ** 3, 'm3-shadow-4': 4 / 0.8, 'm3-shadow-5': 10 / 2, 'm3-shadow-6': 100 / 2, 'm3-shadow-7': 180 / 2, 'm3-shadow-8': (3 * 500) / 100,
+  'm3-tri-1': Math.hypot(3, 4), 'm3-tri-2': Math.sqrt(13 ** 2 - 5 ** 2), 'm3-tri-5': Math.hypot(4 - 1, 6 - 2), 'm3-tri-8': 50 / (5 / 40),
+  's3-move-1': 3 + 4, 's3-move-2': Math.hypot(3, 4), 's3-move-5': 4 / 0.1, 's3-energy-1': 20 * 3, 's3-energy-2': 60 / 4, 's3-acid-8': (15 / 10) * 30, 's3-star-2': 360 / 24,
+  'g3-postwar-3': 1946 + 1, 'g3-gov-2': 4, 'j3-poem-1': 5 + 7 + 5 + 7 + 7,
   'linear-2': -2 * 3 + 5, 'linear-4': (9 - 3) / (4 - 1), 'linear-5': 3 - 2, 'linear-6': (40 - 10) / 3, 'linear-7': (7 - 1) / (1 + 2), 'linear-8': (1000 - 400) / (35 - 20),
   'ohm-2': 6 / 20, 'ohm-3': 15 * 0.4, 'ohm-5': 6 / 30, 'ohm-6': 6 / 10 + 6 / 30, 'ohm-7': 500 / 100, 'ohm-8': 1 / (1 / 20 + 1 / 30), 'market-6': 40 - 20, 'argument-5': '私は/昨日/図書館で/本を/借りた'.split('/').length,
 };
 
 describe('ロックの中身', () => {
-  it('Phase 1・2 は、5か所それぞれに6セット。1セットは必ず8つ', () => {
-    for (const p of PLACES) for (const ph of [1, 2] as const) expect(setsOf(p.id, ph), `${p.id} ${ph}`).toHaveLength(6);
+  it('Phase 1〜3 は、5か所それぞれに6セット。1セットは必ず8つ', () => {
+    for (const p of PLACES) for (const ph of [1, 2, 3] as const) expect(setsOf(p.id, ph), `${p.id} ${ph}`).toHaveLength(6);
     expect(setsOf('math', 2).map((s) => s.id)).toEqual(['m2-expr', 'm2-pair', 'linear', 'm2-angle', 'm2-twin', 'm2-chance']);
+    expect(setsOf('social', 3).map((s) => s.id)).toEqual(['g3-wars', 'g3-postwar', 'g3-rights', 'g3-gov', 'market', 'g3-world']);
     for (const s of SETS) {
       expect(s.problems, s.id).toHaveLength(8);
       expect(s.rules, s.id).toHaveLength(3);
     }
-    expect(READY).toEqual({ 1: true, 2: true, 3: false });
+    expect(READY).toEqual({ 1: true, 2: true, 3: true, 4: false });
   });
   it('IDが重ならず、理由が書いてある', () => {
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length);

@@ -346,9 +346,9 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
       p.set(0, dist * 0.8, t.z + dist * 0.6);
     } else if (focus && panel?.kind !== 'lab') {
       // ロックに挑む間と PHASE UP は、建物の全体が見える引いた位置で、ゆっくり回る
-      const [x, z] = AREA[focus], up = panel?.kind === 'phaseup', a = Math.sin(clock.elapsedTime * (up ? 0.35 : 0.12)) * (up ? 0.5 : 0.22);
-      const A = size.width / size.height, d = Math.max(17, 17 / (0.65 * A)) * (up ? 1.12 : 1);
-      t.set(x - 0.8, tall ? (up ? 2.6 : -d * 0.16) : up ? 3.2 : 0.2, z - 1.4);
+      const [x, z] = AREA[focus], up = panel?.kind === 'phaseup', top = panel?.kind === 'phaseup' && panel.to > 3, a = Math.sin(clock.elapsedTime * (up ? 0.35 : 0.12)) * (up ? 0.5 : 0.22);
+      const A = size.width / size.height, d = Math.max(17, 17 / (0.65 * A)) * (up ? 1.12 : 1) * (top ? 1.4 : 1);
+      t.set(x - 0.8, tall ? (up ? (top ? 5 : 2.6) : -d * 0.16) : up ? (top ? 5.4 : 3.2) : 0.2, z - 1.4);
       p.set(t.x + Math.sin(a) * d, t.y + d * 0.24, t.z + Math.cos(a) * d);
     } else if (panel?.kind === 'lab') {
       const [x, z] = AREA[panel.place];

@@ -40,13 +40,13 @@ export function next(place: SubjectId, s: PlaceState, first: Record<string, bool
 export function advance(place: SubjectId, s: PlaceState, n: Next, first: Record<string, boolean>): { state: PlaceState; up: boolean } {
   if (n.kind === 'fog') return { state: s, up: false };
   const after: PlaceState = n.kind === 'set' ? { ...s, cleared: [...s.cleared, n.set.id] } : { ...s, rematch: s.rematch + 1 };
-  if (READY[s.phase] && s.phase < 3 && next(place, after, first).kind === 'fog') return { state: { ...after, phase: (s.phase + 1) as Phase, rematch: 0 }, up: true };
+  if (READY[s.phase] && s.phase < 4 && next(place, after, first).kind === 'fog') return { state: { ...after, phase: (s.phase + 1) as Phase, rematch: 0 }, up: true };
   return { state: after, up: false };
 }
 
 /** PHASE UP までの残り（再戦もふくむ）。先がまだ用意されていなければ null */
 export function toPhaseUp(place: SubjectId, s: PlaceState, first: Record<string, boolean>): { done: number; total: number } | null {
-  if (!READY[s.phase] || s.phase === 3) return null;
+  if (!READY[s.phase] || s.phase === 4) return null;
   const sets = setsOf(place, s.phase), done = sets.filter((x) => s.cleared.includes(x.id)).length;
   // 再戦の数は、セットを全部終えてから足す（途中で残りが増えて見えないように）
   const re = done === sets.length ? chunks(missed(place, s.phase, first)).length : 0;

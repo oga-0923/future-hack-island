@@ -17,7 +17,7 @@ export function Talk({ who, fresh }: { who: PlaceId | 'guide'; fresh?: boolean }
   const [first] = useState(!save.met[who]);
   const [chat] = useState(() => Math.floor(Math.random() * 3));
   const [i, setI] = useState(0);
-  const say = p ? p.chat[chat + (save.places[p.id].phase > 1 ? 3 : 0)]! : '';
+  const say = p ? p.chat[chat + 3 * (Math.min(save.places[p.id].phase, 3) - 1)]! : '';
   const on = p ? !!save.booted[p.id] : false;
   const n = p && on ? next(p.id, save.places[p.id], save.first) : null;
   const bar = p && on ? toPhaseUp(p.id, save.places[p.id], save.first) : null;
