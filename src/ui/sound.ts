@@ -39,7 +39,7 @@ function noise(at: number, len: number, vol: number, freq: number): void {
   s.start(c.currentTime + at);
 }
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-export type Sfx = 'tap' | 'ng' | 'restore' | 'clear' | 'charge' | 'open' | 'legend' | 'phaseup' | 'coin' | 'door' | 'wave' | 'warp' | 'lock' | 'bell';
+export type Sfx = 'tap' | 'ng' | 'restore' | 'clear' | 'charge' | 'open' | 'legend' | 'phaseup' | 'coin' | 'door' | 'wave' | 'warp' | 'lock' | 'bell' | 'rattle' | 'creak' | 'cast' | 'bite' | 'splash' | 'knock';
 export function play(kind: Sfx | { combo: number }): void {
   if (!useGame.getState().save.settings.sound) return;
   try {
@@ -56,6 +56,12 @@ export function play(kind: Sfx | { combo: number }): void {
     else if (kind === 'warp') { note(hz(0), 0, 0.42, 0.06, 'sine', hz(24)); noise(0, 0.4, 0.05, 2600); }
     else if (kind === 'lock') { noise(0, 0.16, 0.2, 500); note(120, 0.02, 0.24, 0.2, 'sine', 50); [0, 7].forEach((s, i) => note(hz(s), 0.24 + i * 0.09, 0.3, 0.06, 'square')); }
     else if (kind === 'bell') [19, 16, 12, 16, 19, 24].forEach((s, i) => note(hz(s), i * 0.12, 0.8, 0.07, 'sine'));
+    else if (kind === 'rattle') Array.from({ length: 9 }, (_, i) => noise(i * 0.115, 0.07, 0.05 + i * 0.014, 700 + i * 90));
+    else if (kind === 'creak') { [0, 0.34, 0.62, 0.9, 1.14].forEach((t, i) => note(150 + i * 26, t, 0.26, 0.05, 'sawtooth', 190 + i * 34)); [0, 4, 7, 12].forEach((s, i) => note(hz(s), 0.3 + i * 0.28, 1.3 - i * 0.2, 0.045, 'sine')); }
+    else if (kind === 'cast') { noise(0, 0.28, 0.07, 2400); noise(0.48, 0.3, 0.13, 900); note(hz(12), 0.48, 0.2, 0.05, 'sine', hz(4)); }
+    else if (kind === 'bite') [0, 0.13, 0.26].forEach((t) => note(hz(24), t, 0.11, 0.1, 'square', hz(28)));
+    else if (kind === 'splash') { noise(0, 0.7, 0.22, 1300); noise(0.12, 0.5, 0.12, 3200); note(hz(2), 0, 0.5, 0.08, 'triangle', hz(19)); }
+    else if (kind === 'knock') { note(210, 0, 0.09, 0.14, 'triangle', 130); noise(0, 0.06, 0.08, 1400); }
     else if (kind === 'ng') note(hz(-8), 0, 0.3, 0.09, 'sine', hz(-14));
     else if (kind === 'restore') [0, 5, 9, 12, 17].forEach((s, i) => note(hz(s), i * 0.11, 0.7, 0.08));
     else if (kind === 'charge') { note(90, 0, 1.7, 0.1, 'sawtooth', 760); noise(0.1, 1.6, 0.06, 900); }

@@ -5,10 +5,11 @@ import { GUIDE, PLACES } from '../content/places';
 import { problem, setsOf } from '../content/sets';
 import type { Phase } from '../content/types';
 import { dueList } from '../engine/review';
-import { townOf, useGame, type Panel, type PlaceId } from '../store';
+import { hasBridge, townOf, useGame, type Panel, type PlaceId } from '../store';
+import { Bridge, stroll } from './bridge';
 import { DEVICES } from './devices';
 import { control } from './control';
-import { AREA, CENTER, RADIUS, resolve, scatter, STAND, type Spot } from './layout';
+import { AREA, CENTER, deckY, onBridge, RADIUS, resolve, scatter, STAND, TOWN_Z, type Spot } from './layout';
 import { ECHO_AT, Echoes, Fireworks, Lamps, Landmark, Plaza } from './landmarks';
 import { Ball, Box, Label, leafy, Pole, toon } from './parts';
 import { Person } from './person';
@@ -128,21 +129,20 @@ function Core({ on }: { on: boolean }) {
   );
 }
 
-function Sea({ color, foam }: { color: string; foam: boolean }) {
+const Sea = ({ color }: { color: string }) => <mesh rotation-x={-Math.PI / 2} position-y={-0.72}><planeGeometry args={[900, 900]} /><meshBasicMaterial color={color} /></mesh>;
+/** 島の波うちぎわ */
+function Foam() {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => ref.current?.children.forEach((c, i) => c.scale.setScalar(1 + Math.sin(clock.elapsedTime * 0.7 + i * 2) * 0.012)));
   return (
-    <>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.72}><planeGeometry args={[900, 900]} /><meshBasicMaterial color={color} /></mesh>
-      <group ref={ref} visible={foam} position={[CENTER[0], -0.7, CENTER[1]]}>
-        {[1.2, 3].map((d, i) => <mesh key={d} rotation-x={-Math.PI / 2}><ringGeometry args={[RADIUS + 2 + d, RADIUS + 2.35 + d, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.4 - i * 0.18} depthWrite={false} /></mesh>)}
-      </group>
-    </>
+    <group ref={ref} position={[CENTER[0], -0.7, CENTER[1]]}>
+      {[1.2, 3].map((d, i) => <mesh key={d} rotation-x={-Math.PI / 2}><ringGeometry args={[RADIUS + 2 + d, RADIUS + 2.35 + d, 96]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.4 - i * 0.18} depthWrite={false} /></mesh>)}
+    </group>
   );
 }
 
 function Areas() {
-  const { save, panel, lab, near } = useGame();
+  const { save, panel, lab, near, where } = useGame();
   const focus = FOCUS(panel);
   const map = panel?.kind === 'map';
   const tall = useThree((s) => s.size.width / s.size.height < 0.95);
@@ -169,7 +169,7 @@ function Areas() {
         );
       })}
       {([...PLACES.map((p) => [p.id, p.resident, p.color]), ['guide', GUIDE, '#26364f']] as [Spot, typeof GUIDE, string][]).map(([id, r, c]) => (
-        <Resident key={id} id={id} look={r.look} name={r.name} color={c} near={near === id} hide={focus !== null || map} away={focus !== null && focus !== id} />
+        <Resident key={id} id={id} look={r.look} name={r.name} color={c} near={near === id} hide={focus !== null || map || where !== 'island'} away={focus !== null && focus !== id} />
       ))}
     </>
   );
@@ -201,7 +201,7 @@ function Resident({ id, look, name, color, near, hide, away }: { away: boolean; 
   return (
     <group position={[x, 0, z]} visible={!away}>
       <group ref={ref} onClick={(e) => {
-        if (e.delta > 8) return;
+        if (e.delta > 8 || useGame.getState().where !== 'island') return;
         e.stopPropagation();
         const a = Math.atan2(control.pos.x - x, control.pos.z - z);
         control.walkTo(x + Math.sin(a) * 1.3, z + Math.cos(a) * 1.3, () => useGame.getState().open({ kind: 'talk', who: id }));
@@ -217,6 +217,7 @@ function Resident({ id, look, name, color, near, hide, away }: { away: boolean; 
 /** 島に浮かぶ残響の数（3つの束まで） */
 export const echoCount = (mem: Parameters<typeof dueList>[0]): number => Math.min(3, Math.ceil(dueList(mem, Date.now(), 9).length / 3));
 
+const linked = (g: ReturnType<typeof useGame.getState>): boolean => g.where !== 'home' && !g.guest && g.save.bridge && hasBridge(g.save);
 const SPEED = 5.2;
 const NEAR = 2.3;
 function Player() {
@@ -247,30 +248,46 @@ function Player() {
     let vx = ix, vz = iz;
     if (vx || vz) control.target = null;
     else if (control.target && !g.panel) {
-      const dx = control.target.x - control.pos.x, dz = control.target.z - control.pos.z, d = Math.hypot(dx, dz);
+      while (control.via[0] && Math.hypot(control.via[0].x - control.pos.x, control.via[0].z - control.pos.z) < 0.6) { control.via.shift(); control.stuck = 0; }
+      const goal = control.via[0] ?? control.target;
+      const dx = goal.x - control.pos.x, dz = goal.z - control.pos.z, d = Math.hypot(dx, dz);
       control.stuck += dt;
-      if (d < 0.16 || control.stuck > 9) {
+      if ((!control.via.length && d < 0.16) || control.stuck > 9) {
         const f = control.onArrive;
         control.target = control.onArrive = null;
+        control.via = [];
         if (d < 1.2) f?.();
       } else {
         vx = dx / d;
         vz = dz / d;
       }
     }
+    let over = false;
     const l = Math.hypot(vx, vz);
     walking.current = l > 0.05;
     if (walking.current) {
       const s = (SPEED * Math.min(1, l)) / l;
       const nx = control.pos.x + vx * s * dt, nz = control.pos.z + vz * s * dt;
-      const [x, z] = g.where === 'island' ? resolve(nx, nz) : walk(townOf(g), g.where, nx, nz);
+      const o = g.where === 'town' ? TOWN_Z : 0, on = linked(g) ? onBridge(control.pos.x, control.pos.z + o, nx, nz + o) : null;
+      const [x, z] = on ? [on[0], on[1] - o] : g.where === 'island' ? resolve(nx, nz) : walk(townOf(g), g.where, nx, nz);
       control.pos.set(x, 0, z);
+      // 橋のまん中で、となりへ移る。行ったり来たりしても切りかわり続けないように、境目をずらす
+      over = !!on && (g.where === 'island' ? on[1] > 30.5 : on[1] < 29.5);
       control.ry = Math.atan2(vx, vz);
     }
     group.current!.position.copy(control.pos);
+    // 橋の反りと、釣りの足場の高さに乗せる
+    const wz = control.pos.z + (g.where === 'town' ? TOWN_Z : 0);
+    if (g.panel?.kind === 'fish') group.current!.position.y = 0.43;
+    else if (linked(g) && onBridge(control.pos.x, wz, control.pos.x, wz)) group.current!.position.y = deckY(wz) + 0.05;
     const diff = ((control.ry - inner.current!.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     inner.current!.rotation.y += diff * Math.min(1, dt * 14);
     group.current!.visible = !FOCUS(g.panel) && g.panel?.kind !== 'design';
+    if (over) {
+      g.cross();
+      group.current!.position.z = control.pos.z;
+      return;
+    }
     door();
     if (g.where !== 'island') {
       zone.current = null;
@@ -339,6 +356,12 @@ function Trail({ walking }: { walking: React.RefObject<boolean> }) {
   return <group ref={ref}>{Array.from({ length: 22 }, (_, i) => <mesh key={i} scale={0.001} material={toon(t.colors[i % t.colors.length]!, 0.9)}><icosahedronGeometry args={[1, 0]} /></mesh>)}</group>;
 }
 
+/** マップで、いまいる所を指す */
+function Here() {
+  const ref = useRef<THREE.Group>(null), on = useGame((s) => s.panel?.kind === 'map'), wide = useGame((s) => s.where === 'island' || (s.panel?.kind === 'map' && s.panel.of === 'all'));
+  useFrame(({ clock }) => ref.current?.position.set(control.pos.x, (wide ? 4.6 : 3.4) + Math.sin(clock.elapsedTime * 4) * 0.35, control.pos.z));
+  return on ? <group ref={ref} scale={wide ? 1.7 : 1}><mesh rotation-x={Math.PI} renderOrder={11}><coneGeometry args={[0.75, 1.5, 20]} /><meshBasicMaterial color="#ff3d6e" depthTest={false} transparent toneMapped={false} /></mesh><mesh position-y={1} renderOrder={11}><sphereGeometry args={[0.75, 20, 14]} /><meshBasicMaterial color="#ff3d6e" depthTest={false} transparent toneMapped={false} /></mesh></group> : null;
+}
 function Rig({ quality }: { quality: 'high' | 'low' }) {
   const sun = useRef<THREE.DirectionalLight>(null);
   const { camera, size } = useThree();
@@ -346,18 +369,33 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
   const to = useRef({ p: new THREE.Vector3(), t: new THREE.Vector3() });
   useFrame(({ clock, scene }, dt) => {
     const { panel, where } = useGame.getState();
+    // 橋を渡って原点が移ったら、陸もカメラも同じだけ動かす。見た目は変わらない
+    if (control.hop) {
+      camera.position.z += control.hop;
+      at.current.z += control.hop;
+      control.hop = 0;
+    }
+    if (control.isle) control.isle.position.z = where === 'town' ? -TOWN_Z : 0;
+    if (control.town) control.town.position.z = where === 'island' ? TOWN_Z : 0;
     // 全体マップは、かすませない
     const fog = scene.fog as THREE.Fog | null;
     if (fog) [fog.near, fog.far] = panel?.kind === 'map' ? [900, 1000] : [100, 340];
     const tall = size.width / size.height < 0.95;
     const { p, t } = to.current;
     const focus = FOCUS(panel);
-    if (where !== 'island' && panel?.kind !== 'avatar') townCamera(p, t, size.width / size.height, size.height);
-    else if (panel?.kind === 'map') {
+    const o = where === 'town' ? TOWN_Z : 0, whole = panel?.kind === 'map' && (where === 'island' || panel.of === 'all');
+    if (where !== 'island' && panel?.kind !== 'avatar' && !whole) townCamera(p, t, size.width / size.height, size.height);
+    else if (panel?.kind === 'bridge') {
+      // 板がかかっていく先を、横から追う
+      const z = 24 + control.built * 7, d = tall ? 21 : 16;
+      t.set(0, 0.4, z);
+      p.set(d * 0.72, d * 0.42, z + d * 0.62);
+    } else if (panel?.kind === 'map') {
       const A = size.width / size.height, V = 2 * Math.tan((18 * Math.PI) / 180);
-      const dist = Math.max(66 / (V * A), 74 / V);
-      t.set(0, 0, CENTER[1] + (tall ? 3 : 4));
-      p.set(0, dist * 0.8, t.z + dist * 0.6);
+      // 島と、南どなりのマイタウンが、両方おさまる
+      const dist = Math.max(66 / (V * A), (tall ? 108 : 116) / V);
+      t.set(0, 0, 13 + (tall ? 5 : 10) - o);
+      p.set(0, dist * 0.86, t.z + dist * 0.5);
     } else if (focus && panel?.kind !== 'lab') {
       // ロックに挑む間と PHASE UP は、建物の全体が見える引いた位置で、ゆっくり回る
       const [x, z] = AREA[focus], up = panel?.kind === 'phaseup', top = panel?.kind === 'phaseup' && panel.to > 3, a = Math.sin(clock.elapsedTime * (up ? 0.35 : 0.12)) * (up ? 0.5 : 0.22);
@@ -387,6 +425,13 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
       t.set(control.pos.x, 1, control.pos.z - 2.6);
       p.set(control.pos.x, 1 + 5.6 * k, control.pos.z + 9 * k);
     }
+    if (!panel && where !== 'home' && linked(useGame.getState())) {
+      // 橋の上では高く引いて、渡る先（手前）まで見せる
+      const wz = control.pos.z + o, k = Math.min(THREE.MathUtils.smoothstep(wz, 15, 21), 1 - THREE.MathUtils.smoothstep(wz, 35, 41)) * (1 - THREE.MathUtils.smoothstep(Math.abs(control.pos.x), 2, 6));
+      t.z += k * 3.4;
+      p.y += k * 5;
+      p.z += k * 5;
+    }
     const f = control.snap ? 1 : 1 - Math.exp(-dt * 4.2);
     control.snap = false;
     camera.position.lerp(p, f);
@@ -396,7 +441,7 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
     sun.current!.target.position.copy(at.current);
     sun.current!.target.updateMatrixWorld();
   });
-  const home = useGame((s) => s.where === 'home'), island = useGame((s) => s.where === 'island');
+  const home = useGame((s) => s.where === 'home');
   // 家の中は、いつでも明るい
   const sky = SKY[home ? 'day' : control.time], back = home ? '#22314f' : sky.sky;
   return (
@@ -407,7 +452,7 @@ function Rig({ quality }: { quality: 'high' | 'low' }) {
       <directionalLight ref={sun} color={sky.sun} intensity={sky.sunI} castShadow={quality === 'high'} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.04}>
         <orthographicCamera attach="shadow-camera" args={[-17, 17, 17, -17, 1, 60]} />
       </directionalLight>
-      {!home && <Sea color={sky.sea} foam={island} />}
+      {!home && <Sea color={sky.sea} />}
     </>
   );
 }
@@ -422,21 +467,27 @@ function Dev() {
 
 export function World() {
   const quality = useGame((s) => s.save.settings.quality), where = useGame((s) => s.where), of = useGame((s) => s.guest?.code ?? 'mine');
+  // 橋がかかったあとと、全体マップを見ている間は、となりの陸も描く
+  const both = useGame((s) => s.where !== 'home' && !s.guest && (hasBridge(s.save) || (s.panel?.kind === 'map' && (s.where === 'island' || s.panel.of === 'all'))));
   return (
     <Canvas key={quality} shadows={quality === 'high'} dpr={quality === 'high' ? [1, 2] : 1} camera={{ fov: 36, near: 0.3, far: 420, position: [0, 21, 34] }} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
-      <Rig quality={quality} />
-      {where === 'island' && (
-        <>
-          <Ground onWalk={(x, z) => !useGame.getState().panel && control.walkTo(x, z)} />
+      {(where === 'island' || both) && (
+        <group ref={(g) => { control.isle = g; }} position-z={where === 'town' ? -TOWN_Z : 0}>
+          <Ground onWalk={(x, z) => !useGame.getState().panel && stroll(x, z)} />
+          <Foam />
+          <Bridge />
           <Areas />
           <Plaza />
           <Boat at={[2.6, -0.5, 20.6]} />
-        </>
+        </group>
       )}
-      {where === 'town' && <Town key={of} />}
+      {(where === 'town' || both) && <group ref={(g) => { control.town = g; }} position-z={where === 'island' ? TOWN_Z : 0}><Town key={of} /></group>}
       {where === 'home' && <Home key={of} />}
       <Fireworks />
       <Player />
+      <Here />
+      {/* カメラは、主人公が動いたあとに合わせる */}
+      <Rig quality={quality} />
       <Pan />
       <Shot />
       {import.meta.env.DEV && <Dev />}

@@ -16,6 +16,9 @@ export const CODE_IDS = [
   'shades', 'catears', 'flowercrown', 'antenna', 'cape', 'halo', 'wings', 'crown', 'petal', 'bubble', 'spark', 'aurora',
   'bench', 'balloons', 'lanterns', 'flags', 'fountain', 'telescope', 'whale', 'planet',
   'trophy-math', 'trophy-science', 'trophy-social', 'trophy-japanese', 'trophy-english',
+  'boots', 'spot',
+  'gold-flowers', 'gold-hedge', 'gold-fence', 'gold-tree', 'gold-pine', 'gold-lamp', 'gold-seat', 'gold-cafe', 'gold-pond', 'gold-arch', 'gold-swing', 'gold-tent', 'gold-windmill', 'gold-stage', 'gold-boots',
+  'gold-rug', 'gold-mat', 'gold-bed', 'gold-desk', 'gold-chair', 'gold-sofa', 'gold-table', 'gold-shelf', 'gold-light', 'gold-plant', 'gold-screen', 'gold-tank', 'gold-kitchen', 'gold-piano',
 ];
 const WEAR = [...EXTRAS, 'shades', 'catears', 'flowercrown', 'antenna', 'cape', 'halo', 'wings', 'crown'];
 const LOOKS: [keyof Look, string[], number][] = [['skin', SKINS, 3], ['hair', HAIRS, 3], ['hairColor', HAIR_COLORS, 3], ['top', SHIRTS, 3], ['bottom', PANTS, 3], ['extra', WEAR, 5]];

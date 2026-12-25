@@ -18,6 +18,9 @@
 - セットを足すとき: `phase1〜4.ts` に8つ、`more1〜4.ts` に4つ、合わせて12個で1組。挑むときは `pick` が8つ選ぶ（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
 - 画面を切りかえるボタンは、`ui/Scene.tsx` の `travel()` を通す（演出と、二重押しの防止）。CSS の演出は `.k-door` などの名前を使う
+- 釣り: `engine/fish.ts`（割合と値段。根拠は DESIGN.md「釣りの数値」）、`ui/Fish.tsx`、3D は `world/town.tsx` の Rod。**エサはビットでもお金でも売らない。** 品物を足すと `gold-` の黄金版も自動でできるので、CODE_IDS に両方足す（128個まで）
+- 島と町は1つの世界に並ぶ。町にいるときの座標は、島の座標から TOWN_Z を引いたもの。橋は `world/bridge.tsx` と `world/layout.ts`
+- 舟のひとことは `content/tips.ts`（24字まで）
 - フレンド・グループ・プロフィール: `engine/social.ts`、`content/profile.ts`、`ui/Friends.tsx`、`ui/Profile.tsx`。合言葉に入れてよいのは、選択式のものだけ
 
 ## 公開のしかた

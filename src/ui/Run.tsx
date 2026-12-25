@@ -9,7 +9,8 @@ import { cheer, goalName, LAST, phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type Panel, type Win } from '../store';
 import { AREA } from '../world/layout';
 import { Confetti } from './Confetti';
-import { Chest } from './Chest';
+import { Treasure } from './Chest';
+import { Prize } from './Pic';
 import { travel } from './Scene';
 import { play } from './sound';
 
@@ -184,7 +185,7 @@ function Clear({ run, lucky, total }: { run: RunPanel; lucky: boolean; total: nu
   const { open, win, save, burst } = useGame();
   const [w, setW] = useState<Win | null>(null);
   const [step, setStep] = useState(0);
-  const [chest, setChest] = useState<'shut' | 'shake' | 'open'>('shut');
+  const [out, setOut] = useState(false), [seen, setSeen] = useState(false);
   const once = useRef(false);
   const p = place(run.place), [x, z] = AREA[run.place];
   useEffect(() => {
@@ -196,31 +197,19 @@ function Clear({ run, lucky, total }: { run: RunPanel; lucky: boolean; total: nu
     setTimeout(() => { setStep(1); play('coin'); }, 1150);
     setTimeout(() => setStep(2), 2000);
   }, []);
-  const crack = () => {
-    if (chest !== 'shut') return;
-    setChest('shake');
-    play('charge');
-    setTimeout(() => {
-      setChest('open');
-      play(w?.item?.rarity === 'L' ? 'legend' : 'open');
-    }, 1250);
-  };
   const bar = run.step ? toPhaseUp(run.place, save.places[run.place], save.first) : null;
-  const ready = !w?.item || chest === 'open';
+  const ready = !w?.item || seen;
   return (
     <div className="run end clear" style={{ '--c': run.step ? p.color : '#7df0ff' } as React.CSSProperties}>
       <div className="rays" aria-hidden />
       <Confetti n={1} power={1.5} colors={[...PARTY, p.color]} />
-      {chest === 'open' && w?.item && <Confetti n={2} power={{ N: 0.6, R: 1.1, L: 2.2 }[w.item.rarity]} colors={w.item.rarity === 'L' ? ['#ffd84d', '#fff3b8', '#ffffff'] : PARTY} />}
+      {out && w?.item && <Confetti n={2} power={{ N: 0.6, R: 1.1, L: 2.2 }[w.item.rarity]} colors={w.item.rarity === 'L' ? ['#ffd84d', '#fff3b8', '#ffffff'] : PARTY} />}
       <div className="end-box">
         <h2 className="slam" aria-label="クリア！">{[...'CLEAR!!'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.06}s` }}>{c}</span>)}</h2>
         <p className="ratio"><b>{total}</b> / {total}</p>
-        {step >= 1 && w && <p className="bits"><i />+<Count to={w.bits} />{w.lucky && <em>金のロック</em>}</p>}
+        {step >= 1 && w && <p className="bits"><i />+<Count to={w.bits} />{w.lucky && <em>金のロック</em>}{w.bait > 0 && <em>エサ +{w.bait}</em>}</p>}
         {step >= 2 && w?.item && (
-          <button className={`loot ${chest} r${chest === 'open' ? w.item.rarity : ''}`} onClick={crack} disabled={chest !== 'shut'} autoFocus>
-            <Chest />
-            <span role="status">{chest === 'open' ? <><em>{RARITY[w.item.rarity]}</em><b>{w.item.name}</b><small>{w.item.kind === 'plaza' ? '広場に置かれた' : '「身じたく」で身につけられる'}</small></> : chest === 'shake' ? '……' : '押して宝箱を開ける'}</span>
-          </button>
+          <Treasure rarity={w.item.rarity} tag={RARITY[w.item.rarity]} name={w.item.name} note={w.item.kind === 'plaza' ? '広場に置かれた' : '「身じたく」で身につけられる'} art={<Prize id={w.item.id} />} onOut={() => setOut(true)} onDone={() => setSeen(true)} />
         )}
         {step >= 2 && ready && w && (
           <>

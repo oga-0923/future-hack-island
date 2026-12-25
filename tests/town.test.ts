@@ -81,7 +81,7 @@ describe('ショップと交換所', () => {
     expect(swap(freshTown(), s, 'tree', 'windmill')).toBeNull();
     expect(swap(freshTown(), s, 'whale', 'tree')).toBeNull();
     expect(swap(must(put(freshTown(), s, 'town', 'lamp', 0, 5)).town, s, 'lamp', 'tree')).toBeNull();
-    for (const g of GOODS) expect(swap({ ...freshTown(), own: { [g.id]: 1 } }, s, g.id, 'path') === null).toBe(g.id === 'path');
+    for (const g of GOODS.filter((x) => x.id !== 'spot')) expect(swap({ ...freshTown(), own: { [g.id]: 1 } }, s, g.id, 'path') === null).toBe(g.id === 'path');
   });
 });
 

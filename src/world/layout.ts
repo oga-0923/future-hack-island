@@ -17,6 +17,32 @@ export const BLOCKS: [number, number, number][] = [
   ...Object.values(AREA).flatMap(([x, z]): [number, number, number][] => [[x - 3, z - 1, 1.9], [x, z - 1, 1.9], [x + 3, z - 1, 1.9]]),
   ...Object.values(STAND).map(([x, z]): [number, number, number] => [x, z, 0.5]),
 ];
+/** マイタウンは島の南どなり。その中心の、島から見た位置（z） */
+export const TOWN_Z = 48;
+/** 橋。島の岸と町の岸（どちらも島から見た z）と、歩ける半分の幅 */
+export const BRIDGE = { a: 18.4, b: TOWN_Z - 11.3, half: 1 };
+/** 橋の上なら、直した位置。町にいるときの座標は、島の座標に直してから渡す */
+export function onBridge(x0: number, z0: number, x: number, z: number): [number, number] | null {
+  const deck = z0 > BRIDGE.a + 0.05 && z0 < BRIDGE.b - 0.05 && Math.abs(x0) <= BRIDGE.half + 0.05;
+  if (!deck && !(Math.abs(x) <= BRIDGE.half && z > BRIDGE.a && z < BRIDGE.b)) return null;
+  return [Math.max(-BRIDGE.half, Math.min(BRIDGE.half, x)), z];
+}
+/** さした所が海や岸のきわなら、歩ける岸まで寄せる（島から見た座標） */
+export function ashore(x: number, z: number): [number, number] {
+  if (z > BRIDGE.a - 0.6 && z < BRIDGE.b && Math.abs(x) > 1.6) return z < (BRIDGE.a + BRIDGE.b) / 2 ? resolve(x, z) : [x, BRIDGE.b + 0.3];
+  return z > BRIDGE.a && z < BRIDGE.b ? [Math.max(-1, Math.min(1, x)), z] : [x, z];
+}
+/** 橋はまん中が少し高い */
+export const deckY = (z: number): number => {
+  const t = (z - 23) / 12.4;
+  return t <= 0 || t >= 1 ? 0 : 0.45 * (1 - Math.cos(t * Math.PI * 2));
+};
+/** 岸をまたぐとき、先に通る橋の両はし（島から見た座標） */
+export function route(z0: number, z1: number): [number, number][] {
+  const side = (z: number) => (z <= BRIDGE.a ? 0 : z >= BRIDGE.b ? 2 : 1), a = side(z0), b = side(z1), n: [number, number] = [0, BRIDGE.a - 0.5], s: [number, number] = [0, BRIDGE.b + 0.5];
+  if (a === b) return [];
+  return a === 0 ? (b === 2 ? [n, s] : [n]) : a === 2 ? (b === 0 ? [s, n] : [s]) : b === 0 ? [n] : [s];
+}
 /** 島の外と、物の中に入らないように位置を直す */
 export function resolve(x: number, z: number): [number, number] {
   for (const [bx, bz, r] of BLOCKS) {

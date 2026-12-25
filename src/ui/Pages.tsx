@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { ITEMS, PRICE, RARITY } from '../content/items';
 import { PLACES } from '../content/places';
 import { phaseName, toPhaseUp } from '../engine/run';
+import { STALLS } from '../engine/town';
 import { useGame, type Look } from '../store';
+import { fishAt, spotOf } from '../world/town';
 import { EXTRAS, HAIR_COLORS, HAIRS, PANTS, SHIRTS, SKINS } from '../content/looks';
 import { download, unpack } from './backup';
 import { travel } from './Scene';
@@ -65,18 +67,42 @@ export function Avatar() {
 
 /** 島の全体図。3Dの島そのものを上から見せ、行った場所だけ名前が分かる */
 export function MapView() {
-  const { save, open } = useGame();
+  const { save, open, where, panel } = useGame();
+  const all = where === 'island' || (panel?.kind === 'map' && panel.of === 'all');
+  const flip = where === 'town' && <button onClick={() => { play('tap'); open({ kind: 'map', of: all ? 'town' : 'all' }); }}>{all ? '町だけ見る' : '島も見る'}</button>;
+  const top = (text: string) => <header className="map-top"><p>{text}</p><span>{flip}<button onClick={() => open(null)}>閉じる</button></span></header>;
+  if (!all) return <TownMap top={top(`${save.town.name || 'マイタウン'}のいま`)} />;
   const go = (warp: (typeof PLACES)[number]['id'] | 'guide') => travel('warp', () => { useGame.setState({ warp }); open(null); });
-  const hidden = PLACES.filter((p) => !save.found[p.id]).length;
+  const hidden = PLACES.filter((p) => !save.found[p.id]).length, left = PLACES.filter((p) => !save.booted[p.id]).length;
   return (
     <>
-      <header className="map-top"><p>{hidden ? `霧の中に、まだ見ていない場所が ${hidden}つ` : '島のすべての場所が見えた'}</p><button onClick={() => open(null)}>閉じる</button></header>
+      {top(left ? `装置があと${left}つ動くと、橋がかかる` : hidden ? `霧の中に、まだ見ていない場所が ${hidden}つ` : '島と町が橋でつながった')}
       <nav className="map-list" aria-label="行ける場所">
+        <button className="to-town" onClick={() => (where === 'town' ? open(null) : travel('boat', () => useGame.getState().go('town'), { title: save.town.name || 'マイタウン' }))}><b>{save.town.name || 'マイタウン'}</b><small>{where === 'town' ? 'いまいる所' : left ? '舟で行ける' : '舟でも、歩いても行ける'}</small></button>
         <button onClick={() => go('guide')}><b>広場</b><small>レオナ・ダビ</small></button>
         {PLACES.filter((p) => save.found[p.id]).map((p) => {
           const b = toPhaseUp(p.id, save.places[p.id], save.first);
           return <button key={p.id} style={{ '--c': p.color } as React.CSSProperties} onClick={() => go(p.id)}><b>{p.name}</b><small>{save.booted[p.id] ? `${phaseName(save.places[p.id].phase)}${b ? `・あと${b.total - b.done}` : ''}` : '眠っている'}</small></button>;
         })}
+      </nav>
+    </>
+  );
+}
+/** 町を真上から見たマップ。写っているのは、いまの町そのもの */
+function TownMap({ top }: { top: React.ReactNode }) {
+  const { save, stand } = useGame(), t = save.town, home = t.town.find((p) => p.id === 'home')!, spot = spotOf(t), a = (home.r * Math.PI) / 2;
+  const to = (x: number, z: number, ry?: number) => () => travel('warp', () => stand(x, z, ry));
+  const built = t.town.filter((p) => p.id === 'house').length;
+  return (
+    <>
+      {top}
+      <nav className="map-list" aria-label="町の中で行ける場所">
+        <button onClick={to(home.x + Math.sin(a) * 2.3, home.z + Math.cos(a) * 2.3)}><b>自分の家</b><small>建物 {built + 1}・置いたもの {t.town.length - built - 1}</small></button>
+        <button style={{ '--c': '#f2674a' } as React.CSSProperties} onClick={to(STALLS.shop[0], STALLS.shop[1] + 1.6)}><b>ショップ</b><small>買う・持ちこむ</small></button>
+        <button style={{ '--c': '#22b08a' } as React.CSSProperties} onClick={to(STALLS.swap[0], STALLS.swap[1] + 1.6)}><b>交換所</b><small>品物を替える</small></button>
+        {spot && <button style={{ '--c': '#3f7fd6' } as React.CSSProperties} onClick={() => { const [x, z, r] = fishAt(spot); travel('warp', () => stand(x - Math.sin(r) * 1.1, z - Math.cos(r) * 1.1, r)); }}><b>釣りスポット</b><small>エサ {save.fish.bait}</small></button>}
+        <button style={{ '--c': '#3f7fd6' } as React.CSSProperties} onClick={to(0, 10)}><b>舟着き場</b><small>島へ戻る舟</small></button>
+        {save.bridge && <button style={{ '--c': '#7d5636' } as React.CSSProperties} onClick={to(0, -10.6)}><b>橋</b><small>島まで歩く</small></button>}
       </nav>
     </>
   );

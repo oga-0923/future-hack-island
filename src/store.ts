@@ -1,13 +1,16 @@
 import { create } from 'zustand';
 import { draw, item, PRICE, type Item } from './content/items';
+import { PLACES } from './content/places';
 import { HELLOS } from './content/profile';
 import type { Phase } from './content/types';
 import { dueList, update } from './engine/review';
 import { advance, exists, next, pick, type Next } from './engine/run';
-import { away, canBuy, move, priceOf, put, swap, turn, type Town } from './engine/town';
+import { away, canBuy, move, priceOf, put, spare, swap, turn, type Town } from './engine/town';
+import { BAIT, GOLD_PRICE, hook, mendPrice, type Catch } from './engine/fish';
 import { clean, decode, type Guest } from './engine/code';
 import { caller, keyFor, meet, type Friend } from './engine/social';
-import type { Where } from './content/goods';
+import { isGold, SPOT, type Where } from './content/goods';
+import { TOWN_Z } from './world/layout';
 import { control } from './world/control';
 import { emptySave, readSave, type Look, type PlaceId, type Save } from './save';
 
@@ -18,16 +21,18 @@ export interface Win {
   bits: number;
   lucky: boolean;
   item: Item | null;
+  /** もらったエサ（釣りスポットを持っているときだけ） */
+  bait: number;
   up: { from: Phase; to: Phase } | null;
 }
 export type Panel =
-  | { kind: 'title' } | { kind: 'avatar' } | { kind: 'map' } | { kind: 'items' } | { kind: 'settings' } | { kind: 'about' }
+  | { kind: 'title' } | { kind: 'avatar' } | { kind: 'map'; of?: 'town' | 'all' } | { kind: 'items' } | { kind: 'settings' } | { kind: 'about' }
   | { kind: 'talk'; who: PlaceId | 'guide'; fresh?: boolean }
   | { kind: 'lab'; place: PlaceId }
   /** ロックに挑む。step が null なら、島に戻ってきた残響 */
   | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
   /** 町や家の中をつくる / 建物のデザイン / ショップ / 交換所 */
-  | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' }
+  | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' } | { kind: 'fish' } | { kind: 'bridge' }
   | { kind: 'friends'; tab?: 'list' | 'groups' | 'add' | 'show' } | { kind: 'profile' } | { kind: 'policy' }
   | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
@@ -54,11 +59,11 @@ export interface Fx {
 }
 
 /** 近くにあって、ボタンで使える場所 */
-export type Door = 'boat' | 'back' | 'shop' | 'swap' | 'home' | 'exit';
+export type Door = 'boat' | 'back' | 'shop' | 'swap' | 'home' | 'exit' | 'fish';
 export type Stage = 'island' | Where;
 /** 画面が変わるときの幕。out で閉じ、in で開く */
 export type Curtain = 'door' | 'boat' | 'warp' | 'lock';
-export interface Shift { kind: Curtain; step: 'out' | 'in'; title: string; sub: string; look: Look | null }
+export interface Shift { kind: Curtain; step: 'out' | 'in'; title: string; sub: string; look: Look | null; tip: string }
 
 let lastCaller: string | null = null;
 const KEY = 'future-hack-island';
@@ -121,12 +126,29 @@ interface State {
   rotate(): boolean;
   stow(): boolean;
   buyGood(id: string): boolean;
+  /** 1回釣る。エサがなければ null */
+  fishUp(): Catch | null;
+  /** 釣ったものを、半額で新品と替える */
+  mend(id: string): boolean;
+  sellGold(id: string): boolean;
+  /** 橋を歩いて、となりへ渡る。場所はつながったまま、数える原点だけを移す */
+  cross(): void;
+  /** いまいる所の中で、すぐ移る */
+  stand(x: number, z: number, ry?: number): void;
   swapGood(give: string, take: string): boolean;
   burst(at: [number, number, number], power: number, color: string): void;
   reset(): void;
 }
 /** いま見ている町（友達の町か、自分の町） */
 export const townOf = (s: Pick<State, 'guest' | 'save'>): Town => s.guest?.town ?? s.save.town;
+export const hasBridge = (s: Save): boolean => PLACES.every((p) => s.booted[p.id]);
+const own = (t: Town, id: string, n: number): Town => ({ ...t, own: { ...t.own, [id]: Math.max(0, (t.own[id] ?? 0) + n) } });
+/** 覚えたフレンドのだれかの姿が、遊びに来る */
+const invite = (friends: Friend[]): State['visitor'] => {
+  const f = caller(friends, lastCaller, Math.random), g = f && decode(f.code);
+  lastCaller = f?.k ?? null;
+  return f && g ? { ...f, look: g.look, hello: HELLOS[g.me?.hello ?? 0]!, n: Date.now() } : null;
+};
 export const useGame = create<State>((set, get) => ({
   save: load(),
   // HP の「おうちの方・先生へ」からは、説明のページをすぐ開く
@@ -179,16 +201,17 @@ export const useGame = create<State>((set, get) => ({
   win: (p, step, lucky) => {
     const s = get().save;
     if (!step || step.kind === 'fog') {
-      const bits = 30;
-      get().patch((v) => ({ bits: v.bits + bits }));
-      return { bits, lucky: false, item: null, up: null };
+      const bits = 30, bait = s.town.own[SPOT] ? BAIT.echo : 0;
+      get().patch((v) => ({ bits: v.bits + bits, fish: { ...v.fish, bait: v.fish.bait + bait } }));
+      return { bits, lucky: false, item: null, up: null, bait };
     }
     const r = advance(p, s.places[p], step, s.first);
     const got = draw(s.items, Math.random);
     // 量は毎回少しゆれる。金のロックを開けていれば増える
     const bits = 40 + Math.floor(Math.random() * 31) + (lucky ? 50 : 0) + (r.up ? 200 : 0) + (got ? 0 : 60);
-    get().patch((v) => ({ bits: v.bits + bits, clears: v.clears + 1, items: got ? [...v.items, got.id] : v.items, places: { ...v.places, [p]: r.state } }));
-    return { bits, lucky, item: got, up: r.up ? { from: s.places[p].phase, to: r.state.phase } : null };
+    const bait = s.town.own[SPOT] ? BAIT.clear : 0;
+    get().patch((v) => ({ bits: v.bits + bits, fish: { ...v.fish, bait: v.fish.bait + bait }, clears: v.clears + 1, items: got ? [...v.items, got.id] : v.items, places: { ...v.places, [p]: r.state } }));
+    return { bits, lucky, bait, item: got, up: r.up ? { from: s.places[p].phase, to: r.state.phase } : null };
   },
   buy: (id) => {
     const i = item(id), s = get().save;
@@ -208,9 +231,7 @@ export const useGame = create<State>((set, get) => ({
     // 島から自分の町に着いたとき、覚えたフレンドのだれかの姿が遊びに来ている
     let visitor = to === 'island' || get().guest ? null : get().visitor;
     if (to === 'town' && from === 'island' && !get().guest) {
-      const f = caller(get().save.friends, lastCaller, Math.random), g = f && decode(f.code);
-      lastCaller = f?.k ?? null;
-      visitor = f && g ? { ...f, look: g.look, hello: HELLOS[g.me?.hello ?? 0]!, n: Date.now() } : null;
+      visitor = invite(get().save.friends);
     }
     set({ where: to, visitor, ...(to === 'island' && { guest: null, tour: null }), door: null, near: null, sel: null, panel: null, banner: null });
   },
@@ -267,8 +288,45 @@ export const useGame = create<State>((set, get) => ({
   buyGood: (id) => {
     const s = get().save;
     if (!canBuy(s.town, s.bits, id)) return false;
-    get().patch((v) => ({ bits: v.bits - priceOf(id), town: { ...v.town, own: { ...v.town.own, [id]: (v.town.own[id] ?? 0) + 1 } } }));
+    get().patch((v) => ({ bits: v.bits - priceOf(id), town: own(v.town, id, 1), ...(id === SPOT && { fish: { ...v.fish, bait: v.fish.bait + BAIT.start } }) }));
     return true;
+  },
+  fishUp: () => {
+    const s = get().save;
+    if (s.fish.bait < 1 || !s.town.own[SPOT]) return null;
+    const c = hook(Math.random), raw = c.kind === 'boots' || c.kind === 'broken';
+    get().patch((v) => ({
+      fish: { bait: v.fish.bait - 1, casts: v.fish.casts + 1, junk: raw ? { ...v.fish.junk, [c.id]: (v.fish.junk[c.id] ?? 0) + 1 } : v.fish.junk },
+      ...(!raw && { town: own(v.town, c.id, 1) }),
+    }));
+    return c;
+  },
+  mend: (id) => {
+    const s = get().save, cost = mendPrice(id);
+    if (!s.fish.junk[id] || s.bits < cost) return false;
+    get().patch((v) => ({ bits: v.bits - cost, fish: { ...v.fish, junk: { ...v.fish.junk, [id]: v.fish.junk[id]! - 1 } }, town: own(v.town, id, 1) }));
+    return true;
+  },
+  sellGold: (id) => {
+    const s = get().save;
+    if (!isGold(id) || spare(s.town, s, id) < 1) return false;
+    get().patch((v) => ({ bits: v.bits + GOLD_PRICE, town: own(v.town, id, -1) }));
+    return true;
+  },
+  cross: () => {
+    const to = get().where === 'island' ? 'town' : 'island', by = to === 'town' ? -TOWN_Z : TOWN_Z;
+    control.hop = by;
+    control.pos.z += by;
+    for (const v of [control.target, ...control.via]) if (v) v.z += by;
+    set({ where: to, door: null, near: null, sel: null, banner: null, visitor: to === 'town' ? invite(get().save.friends) : null, arrive: { n: Date.now(), title: to === 'town' ? get().save.town.name || 'マイタウン' : '島', sub: '' } });
+  },
+  stand: (x, z, ry = Math.PI) => {
+    control.pos.set(x, 0, z);
+    control.ry = ry;
+    control.target = control.onArrive = null;
+    control.via = [];
+    control.snap = true;
+    set({ panel: null });
   },
   swapGood: (give, take) => get().town((t, s) => swap(t, s, give, take)),
   burst: (at, power, color) => set({ fx: { n: get().fx.n + 1, at, power, color } }),

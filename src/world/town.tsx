@@ -2,12 +2,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { FLOORING, good, houseParts, isWear, WALLPAPER, type Part, type Where } from '../content/goods';
+import { FLOORING, good, houseParts, isWear, SPOT, WALLPAPER, type Part, type Where } from '../content/goods';
 import { AREA_OF, find, LAND, sizeOf, STALLS, tintOf, walk, type Put } from '../engine/town';
 import { HELLOS } from '../content/profile';
 import type { Look } from '../save';
 import { townOf, useGame, type Door } from '../store';
 import { play } from '../ui/sound';
+import { stroll } from './bridge';
 import { control } from './control';
 import { GLOW, model, SOLID } from './model';
 import { Ball, Box, Label, Pole, toon } from './parts';
@@ -27,6 +28,9 @@ const Model = ({ id, parts }: { id: string; parts: () => Part[] }) => {
 const DOLL: Look = { skin: '#f4f1ea', hair: 'none', hairColor: '#f4f1ea', top: '#dfe4ea', bottom: '#c9d1db', extra: 'none' };
 
 export const keyOf = (p: Put, color: string): string => (p.d ? `house|${Object.values(p.d).join('|')}` : `${p.id}|${color}`);
+export const spotOf = (t: { town: Put[] }): Put | undefined => t.town.find((p) => p.id === SPOT);
+/** 釣りを見るカメラの、正面からのずれ */
+const ANGLE = -0.7;
 function Thing({ p }: { p: Put }) {
   const color = useGame((s) => (s.guest ? good(p.id)?.tints[p.c] ?? '#ffffff' : tintOf(p, s.save)));
   const on = useGame((s) => s.sel === p.u && s.panel?.kind === 'edit');
@@ -44,9 +48,10 @@ function Thing({ p }: { p: Put }) {
   const [w, d] = sizeOf(p.id, p.r);
   // 建物をデザインするとき、手前で視界をふさぐものはかくす
   const hide = useGame((s) => {
-    const q = s.panel?.kind === 'design' ? find(s.save.town, 'town', s.panel.u) : undefined;
-    if (!q || q.u === p.u) return false;
-    const a = (q.r * Math.PI) / 2 + 0.35, dx = p.x - q.x, dz = p.z - q.z;
+    const fish = s.panel?.kind === 'fish';
+    const q = s.panel?.kind === 'design' ? find(s.save.town, 'town', s.panel.u) : fish ? spotOf(s.save.town) : undefined;
+    if (!q || q.u === p.u || good(p.id)?.flat) return false;
+    const a = (q.r * Math.PI) / 2 + (fish ? ANGLE : 0.35), dx = p.x - q.x, dz = p.z - q.z;
     return dx * Math.sin(a) + dz * Math.cos(a) > 0 || Math.hypot(dx, dz) < 4;
   });
   return (
@@ -90,7 +95,7 @@ const press = (e: { delta: number; point: THREE.Vector3; stopPropagation(): void
     const ok = g.moveTo(e.point.x, e.point.z);
     play(ok ? 'tap' : 'ng');
     useGame.setState({ tight: !ok });
-  } else if (!g.panel) control.walkTo(e.point.x, e.point.z);
+  } else if (!g.panel) stroll(e.point.x, e.point.z);
 };
 function Grid({ w }: { w: Where }) {
   const on = useGame((s) => s.panel?.kind === 'edit');
@@ -133,10 +138,10 @@ const KEEPER: Record<'shop' | 'swap', { label: string; c: string; look: Look }> 
 };
 function Stall({ id }: { id: 'shop' | 'swap' }) {
   const k = KEEPER[id], [x, z] = STALLS[id];
-  const near = useGame((s) => s.door === id), show = useGame((s) => !s.panel || s.panel.kind === 'edit');
+  const near = useGame((s) => s.door === id), show = useGame((s) => s.where === 'town' && (!s.panel || s.panel.kind === 'edit'));
   return (
     <group position={[x, 0, z]} onClick={(e) => {
-      if (e.delta > 8 || useGame.getState().panel || useGame.getState().guest) return;
+      if (e.delta > 8 || useGame.getState().panel || useGame.getState().guest || useGame.getState().where !== 'town') return;
       e.stopPropagation();
       control.walkTo(x, z + 1.5, () => useGame.getState().open({ kind: id }));
     }}>
@@ -179,6 +184,8 @@ function Visitor({ home }: { home: Put }) {
   const v = useGame((s) => s.visitor)!, show = useGame((s) => !s.panel);
   const ref = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), walking = useRef(true), at = useRef({ x: 1.2, z: 11, t: 0, goal: null as [number, number] | null });
   useFrame((_, raw) => {
+    // 舟の画面が出ている間は、まだ動きださない
+    if (useGame.getState().shift?.step === 'out') return;
     const dt = Math.min(raw, 0.05), a = at.current, r = (home.r * Math.PI) / 2, town = townOf(useGame.getState());
     a.t += dt;
     a.goal ??= [home.x + Math.sin(r) * 3.4 - Math.cos(r) * 1.7, home.z + Math.cos(r) * 3.4 + Math.sin(r) * 1.7];
@@ -203,7 +210,9 @@ export function Town() {
   const geo = useMemo(() => ({ grass: land(0, 0.7), sand: land(1.9, 0.5), foam: land(2.5, 0.01) }), []);
   const name = useGame((s) => (s.guest ? '友達の町' : s.save.town.name)), home = useGame((s) => townOf(s).town.find((p) => p.id === 'home')!);
   const guest = useGame((s) => s.guest), visitor = useGame((s) => s.visitor);
-  const show = useGame((s) => !s.panel || s.panel.kind === 'edit');
+  const show = useGame((s) => s.where === 'town' && (!s.panel || s.panel.kind === 'edit'));
+  const fishing = useGame((s) => s.panel?.kind === 'fish'), map = useGame((s) => (s.panel?.kind !== 'map' ? null : s.where === 'island' || s.panel.of === 'all' ? 'all' : 'town'));
+  const spot = useGame((s) => spotOf(townOf(s)));
   return (
     <group>
       <group rotation-x={-Math.PI / 2}>
@@ -227,9 +236,67 @@ export function Town() {
       {guest && <Owner look={guest.look} home={home} hello={guest.me ? HELLOS[guest.me.hello]! : 'ようこそ！'} />}
       {visitor && <Visitor key={visitor.n} home={home} />}
       <HomeDoor home={home} />
+      {fishing && spot && <Rod spot={spot} />}
+      {map === 'all' && <Label text={name || 'マイタウン'} at={[0, 8, 0]} h={3} bg="#ffd84d" fg="#16243a" front />}
+      {map === 'town' && <Signs home={home} spot={spot} />}
       {show && <Label text={guest ? '友達の家' : '自分の家'} at={[home.x, 0.5 + home.d!.floors * 1.7 + 2.5, home.z]} h={0.42} bg="#16243acc" />}
     </group>
   );
+}
+/** 町のマップに出す、場所の名前 */
+function Signs({ home, spot }: { home: Put; spot: Put | undefined }) {
+  const tall = useThree((s) => s.size.width / s.size.height < 0.95), linked = useGame((s) => s.save.bridge && !s.guest), h = tall ? 1.7 : 1.25;
+  const list: [string, number, number, string][] = [['自分の家', home.x, home.z - 2.4, '#16243a'], ['ショップ', STALLS.shop[0], STALLS.shop[1] - 1, KEEPER.shop.c], ['交換所', STALLS.swap[0], STALLS.swap[1] - 1, KEEPER.swap.c], ['舟着き場', 0, 14.4, '#3f7fd6'], ...(spot ? [['釣りスポット', spot.x, spot.z - 1.9, '#3f7fd6'] as [string, number, number, string]] : []), ...(linked ? [['島への橋', 0, -13.4, '#7d5636'] as [string, number, number, string]] : [])];
+  return <>{list.map(([t, x, z, c]) => <Label key={t} text={t} at={[x, 6, z]} h={h} bg={c} front />)}</>;
+}
+/** 竿と糸とうき。ようすは control.rod を見る */
+function Rod({ spot }: { spot: Put }) {
+  const line = useRef<THREE.Mesh>(null), float = useRef<THREE.Group>(null), pole = useRef<THREE.Group>(null), rings = useRef<THREE.Group>(null), st = useRef({ now: 'idle', t: 0 });
+  const [tip, end, mid] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], []);
+  useFrame(({ clock }, dt) => {
+    const s = st.current, a = (spot.r * Math.PI) / 2, T = clock.elapsedTime;
+    if (s.now !== control.rod) { s.now = control.rod; s.t = 0; }
+    s.t += dt;
+    const c = control.pos, up = s.now === 'pull' ? Math.min(1, s.t * 4) : 0, bend = s.now === 'bite' ? Math.sin(T * 38) * 0.05 + 0.16 : 0;
+    // 手もとから池のまん中へ向けて、竿をのばす
+    const reach = 1.25 - up * 0.75, high = 1.75 + up * 0.85 - bend * 1.6;
+    tip.set(c.x - Math.sin(a) * reach + Math.cos(a) * 0.3, high, c.z - Math.cos(a) * reach - Math.sin(a) * 0.3);
+    mid.set(c.x + Math.cos(a) * 0.3, 0.85, c.z - Math.sin(a) * 0.3);
+    pole.current!.position.copy(mid).lerp(tip, 0.5);
+    pole.current!.lookAt(tip);
+    pole.current!.scale.z = mid.distanceTo(tip);
+    // 投げると山なりに飛び、当たりで沈み、引くと手もとへ上がる
+    const fly = Math.min(1, s.t / 0.5), wet = 0.33 + (s.now === 'wait' ? Math.sin(T * 2.6) * 0.025 : s.now === 'bite' ? -0.14 + Math.sin(T * 26) * 0.05 : 0);
+    end.set(spot.x - Math.sin(a) * 0.35, wet, spot.z - Math.cos(a) * 0.35);
+    if (s.now === 'idle') end.copy(tip).setY(tip.y - 0.75 + Math.sin(T * 1.5) * 0.04);
+    else if (s.now === 'wait' && fly < 1) end.lerpVectors(tip, end, fly).setY(tip.y + (wet - tip.y) * fly + Math.sin(fly * Math.PI) * 0.8);
+    else if (s.now === 'pull') end.lerp(tip, Math.min(0.8, s.t * 2)).setY(wet + Math.min(1.6, s.t * 4));
+    float.current!.position.copy(end);
+    line.current!.position.copy(tip).lerp(end, 0.5);
+    line.current!.lookAt(end);
+    line.current!.scale.z = Math.max(0.01, tip.distanceTo(end));
+    const busy = s.now === 'bite' || (s.now === 'wait' && s.t > 0.5);
+    rings.current!.visible = busy;
+    rings.current!.position.set(spot.x - Math.sin(a) * 0.35, 0.305, spot.z - Math.cos(a) * 0.35);
+    rings.current!.children.forEach((m, i) => {
+      const k = (T * (s.now === 'bite' ? 1.9 : 0.55) + i * 0.5) % 1;
+      m.scale.setScalar(0.15 + k * (s.now === 'bite' ? 0.95 : 0.6));
+      ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.8;
+    });
+  });
+  return (
+    <>
+      <group ref={pole}><mesh rotation-x={Math.PI / 2} material={toon('#7d5636')} castShadow><cylinderGeometry args={[0.02, 0.045, 1, 8]} /></mesh></group>
+      <mesh ref={line}><boxGeometry args={[0.018, 0.018, 1]} /><meshBasicMaterial color="#ffffff" /></mesh>
+      <group ref={float}><Ball c="#f2674a" glow={0.3} r={0.13} at={[0, 0.05, 0]} /><Ball c="#ffffff" r={0.125} at={[0, -0.02, 0]} /><Pole c="#ffd84d" glow={0.4} r={0.025} h={0.26} at={[0, 0.24, 0]} /></group>
+      <group ref={rings}>{[0, 1].map((i) => <mesh key={i} rotation-x={-Math.PI / 2}><ringGeometry args={[0.86, 1, 40]} /><meshBasicMaterial color="#ffffff" transparent depthWrite={false} /></mesh>)}</group>
+    </>
+  );
+}
+/** 釣りスポットの正面（立つ所と、向き） */
+export function fishAt(p: Put): [number, number, number] {
+  const a = (p.r * Math.PI) / 2;
+  return [p.x + Math.sin(a) * 1.05, p.z + Math.cos(a) * 1.05, a + Math.PI];
 }
 /** 友達の町の持ち主。家の前で迎える */
 function Owner({ look, home, hello }: { look: Look; home: Put; hello: string }) {
@@ -238,6 +305,7 @@ function Owner({ look, home, hello }: { look: Look; home: Put; hello: string }) 
   const age = useRef(0);
   useFrame((_, dt) => {
     // 着いてすぐは、はねて喜ぶ
+    if (useGame.getState().shift?.step === 'out') return;
     age.current += dt;
     ref.current!.position.y = age.current < 3.2 ? Math.abs(Math.sin(age.current * 6)) * 0.26 : 0;
     const want = Math.atan2(control.pos.x - x, control.pos.z - z), r = ref.current!.rotation;
@@ -305,6 +373,8 @@ export function useTownDoor(): () => void {
     else {
       const h = townOf(g).town.find((p) => p.id === 'home')!, a = (h.r * Math.PI) / 2;
       d = !g.guest && at(STALLS.shop[0], STALLS.shop[1] + 1.4, 1.9) ? 'shop' : !g.guest && at(STALLS.swap[0], STALLS.swap[1] + 1.4, 1.9) ? 'swap' : at(h.x + Math.sin(a) * 1.9, h.z + Math.cos(a) * 1.9, 1.3) ? 'home' : at(0, 11.4, 1.3) ? 'back' : null;
+      const f = spotOf(townOf(g));
+      if (!d && !g.guest && f && at(f.x, f.z, 2.6)) d = 'fish';
     }
     if (d !== g.door) useGame.setState({ door: d });
   };
@@ -323,6 +393,22 @@ export function townCamera(p: THREE.Vector3, t: THREE.Vector3, A: number, height
     t.set(q.x + Math.cos(a) * side, h * 0.5 - down, q.z - Math.sin(a) * side);
     const b = a + (tall ? 0.45 : 0.3);
     p.set(t.x + Math.sin(b) * d, t.y + d * 0.28, t.z + Math.cos(b) * d);
+    return;
+  }
+  if (panel?.kind === 'fish' && where === 'town') {
+    const q = spotOf(save.town);
+    if (!q) return;
+    // 近すぎると品物が透けるので、少し引いた所から見る
+    const a = (q.r * Math.PI) / 2 + ANGLE, d = tall ? 13 : 11.5, down = 0.19 * V * d;
+    t.set(q.x, 0.9 - down, q.z);
+    p.set(q.x + Math.sin(a) * d * 0.88, 0.9 - down + d * 0.46, q.z + Math.cos(a) * d * 0.88);
+    return;
+  }
+  if (panel?.kind === 'map' && where === 'town') {
+    // まっすぐ上から見た、町の姿
+    const d = Math.max(38 / (V * A), 42 / V);
+    t.set(0, 0, 1.5);
+    p.set(0, d, 1.5 + d * 0.1);
     return;
   }
   const edit = panel?.kind === 'edit', tray = edit ? Math.min(0.5, 250 / height) : 0;

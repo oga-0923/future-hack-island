@@ -2,6 +2,7 @@ import { item } from './content/items';
 import type { SubjectId } from './content/types';
 import type { Memory } from './engine/review';
 import { freshPlace, type PlaceState } from './engine/run';
+import { freshFishing, readFishing, type Fishing } from './engine/fish';
 import { freshMe, readFriends, readGroups, readMe, type Friend, type Group, type Me } from './engine/social';
 import { freshTown, readTown, type Town } from './engine/town';
 
@@ -38,6 +39,9 @@ export interface Save {
   clears: number;
   /** 自分の町 */
   town: Town;
+  fish: Fishing;
+  /** 橋がかかる場面を見た */
+  bridge: boolean;
   me: Me;
   friends: Friend[];
   groups: Group[];
@@ -48,7 +52,7 @@ export interface Save {
 export const emptySave = (): Save => ({
   v: 2, started: false, nickname: '', look: { skin: '#f0c7a0', hair: 'short', hairColor: '#2f2622', top: '#f2f4f8', bottom: '#2b3a55', extra: 'none' }, trail: 'none',
   booted: {}, met: {}, found: {}, places: Object.fromEntries(PLACE_IDS.map((p) => [p, freshPlace()])) as Record<PlaceId, PlaceState>,
-  first: {}, mem: {}, bits: 0, items: [], best: 0, clears: 0, town: freshTown(), me: freshMe(), friends: [], groups: [], kept: 0,
+  first: {}, mem: {}, bits: 0, items: [], best: 0, clears: 0, town: freshTown(), fish: freshFishing(), bridge: false, me: freshMe(), friends: [], groups: [], kept: 0,
   settings: { sound: true, music: true, quality: 'high', restNotice: true, calm: false },
 });
 const OLD_UNITS: Record<string, PlaceId> = { linear: 'math', ohm: 'science', market: 'social', argument: 'japanese', comparison: 'english' };
@@ -73,7 +77,7 @@ export function readSave(raw: string | null): Save {
       v: 2, started: d.started === true, nickname: typeof d.nickname === 'string' ? d.nickname.slice(0, 10) : '', look: str(e.look, d.look), trail: typeof d.trail === 'string' ? d.trail : 'none',
       booted: obj(d.booted), met: obj(d.met), found: obj(d.found), places, first: obj(d.first), mem: obj(d.mem),
       bits: n(d.bits), items: (Array.isArray(d.items) ? d.items : []).filter((x, i, a) => !!item(x) && a.indexOf(x) === i), best: n(d.best), clears: n(d.clears),
-      town: readTown(d.town), me: readMe(d.me), friends, groups: readGroups(d.groups, friends), kept: n(d.kept), settings: str(e.settings, d.settings),
+      town: readTown(d.town), fish: readFishing(d.fish), bridge: d.bridge === true, me: readMe(d.me), friends, groups: readGroups(d.groups, friends), kept: n(d.kept), settings: str(e.settings, d.settings),
     };
   } catch {
     return e;

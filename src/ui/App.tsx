@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { GUIDE, place, PLACES } from '../content/places';
 import { goalName, phaseName, toPhaseUp } from '../engine/run';
-import { useGame } from '../store';
+import { hasBridge, useGame } from '../store';
 import { control } from '../world/control';
 import { World } from '../world/world';
 import { About, Policy } from './About';
+import { BridgePanel, FishPanel } from './Fish';
 import { Friends, GuestHud } from './Friends';
 import { Joystick } from './Joystick';
 import { LabPanel } from './LabPanel';
@@ -17,7 +18,7 @@ import { Talk } from './Talk';
 import { DesignPanel, DOORS, Edit, editKey, enterDoor, Shop, Swap, TownHud } from './TownUi';
 
 /** Esc では閉じない画面（途中の結果が消えるため） */
-const KEEP = ['title', 'run', 'phaseup'];
+const KEEP = ['title', 'run', 'phaseup', 'bridge'];
 function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -27,7 +28,7 @@ function useKeys() {
       if (!g.panel) {
         control.keys.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
-        if (k === 'm' && g.where === 'island') g.open({ kind: 'map' });
+        if (k === 'm' && g.where !== 'home' && !g.guest) g.open({ kind: 'map' });
         if ((k === 'e' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) && (g.near || g.door)) {
           e.preventDefault();
           if (g.near) g.open({ kind: 'talk', who: g.near });
@@ -69,13 +70,20 @@ function useRest(): [string | null, () => void] {
 }
 
 export function App() {
-  const { panel, near, door, where, guest, banner, open, save } = useGame();
+  const { panel, near, door, where, guest, banner, open, save, shift } = useGame();
   const [rest, closeRest] = useRest();
   useKeys();
   const kind = panel?.kind;
   useEffect(() => {
     music(!save.settings.music || kind === 'title' || kind === 'phaseup' ? 'off' : kind === 'run' ? 'run' : 'island');
   }, [kind, save.settings.music]);
+  // 5つの装置がそろったら、島に立ったところで橋がかかる
+  const link = where === 'island' && !panel && !shift && !save.bridge && hasBridge(save);
+  useEffect(() => {
+    if (!link) return;
+    const t = setTimeout(() => open({ kind: 'bridge' }), 700);
+    return () => clearTimeout(t);
+  }, [link]);
   const busy = kind === 'run' || kind === 'phaseup';
   return (
     <div className={save.settings.calm ? 'calm' : ''}>
@@ -105,6 +113,8 @@ export function App() {
       {panel?.kind === 'design' && <DesignPanel u={panel.u} />}
       {panel?.kind === 'shop' && <Shop />}
       {panel?.kind === 'swap' && <Swap />}
+      {panel?.kind === 'fish' && <FishPanel />}
+      {panel?.kind === 'bridge' && <BridgePanel />}
       {panel?.kind === 'friends' && <Friends key={panel.tab} tab={panel.tab} />}
       {panel?.kind === 'profile' && <Profile />}
       {panel?.kind === 'policy' && <Policy />}

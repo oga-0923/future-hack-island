@@ -108,7 +108,7 @@ describe('勉強の気配を消す', () => {
     }
   });
   it('画面と会話にも、学校の言葉がない（保護者・先生向けの About だけ例外）', () => {
-    const files = [...readdirSync('src/ui').map((f) => `src/ui/${f}`), 'src/content/places.ts', 'src/content/items.ts', 'src/engine/labs.ts', 'src/engine/run.ts', 'src/world/world.tsx', 'src/world/devices.tsx'].filter((f) => /\.tsx?$/.test(f) && !f.endsWith('About.tsx'));
+    const files = [...readdirSync('src/ui').map((f) => `src/ui/${f}`), 'src/content/places.ts', 'src/content/items.ts', 'src/content/goods.ts', 'src/content/tips.ts', 'src/world/town.tsx', 'src/engine/labs.ts', 'src/engine/run.ts', 'src/world/world.tsx', 'src/world/devices.tsx'].filter((f) => /\.tsx?$/.test(f) && !f.endsWith('About.tsx'));
     for (const f of files) {
       const text = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
       for (const w of BAN) expect(text.includes(w), `${f}: ${w}`).toBe(false);

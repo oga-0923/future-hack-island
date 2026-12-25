@@ -42,6 +42,8 @@ const SOFT = ['#f7b7c5', '#ffe2a0', '#a8dcc0', '#a9cdf2', '#cbbcf2', '#f6f3ea'];
 const TIMBER = ['#c98d50', '#7d5636', '#e8d3ac', '#5a6b86', '#f6f3ea'];
 const g = (id: string, name: string, where: Good['where'], size: [number, number], price: number, tints: string[], parts: Good['parts'], more: Partial<Good> = {}): Good => ({ id, name, where, size, price, tints, parts, ...more });
 
+/** 長靴。釣れたままの形と、植木ばちになった形の両方で使う */
+const boot = (c: string): Part[] => [cyl(c, [0.52, 0.8, 0.52], [-0.08, 0.5, -0.1]), box(c, [0.5, 0.3, 0.5], [-0.08, 0.2, 0.05]), ball(c, [0.5, 0.42, 0.62], [-0.08, 0.2, 0.3]), cyl(WHITE, [0.58, 0.1, 0.58], [-0.08, 0.88, -0.1]), box(INK, [0.54, 0.08, 0.86], [-0.08, 0.04, 0.12])];
 /** ショップにならぶもの */
 export const GOODS: Good[] = [
   // ---- 町
@@ -60,6 +62,16 @@ export const GOODS: Good[] = [
   g('tent', 'キャンプのテント', 'town', [2, 2], 90, BRIGHT, (c) => [prism(c, [1.9, 1.6, 1.8], [0, 0, 0]), prism(INK, [0.8, 1, 0.04], [0, 0, 0.91]), cyl(DARK, [0.08, 0.5, 0.08], [0, 1.7, 0.9])]),
   g('windmill', '風車', 'town', [2, 2], 150, BRIGHT, (c) => [cup(WHITE, [1.7, 3, 1.7], [0, 1.5, 0], [Math.PI, 0, 0]), cone(c, [1.7, 0.9, 1.7], [0, 3.4, 0]), box(DARK, [0.55, 0.95, 0.1], [0, 0.48, 0.8]), ...[0, 1, 2, 3].map((i) => box(c, [0.34, 1.5, 0.06], [Math.sin((i * Math.PI) / 2 + 0.5) * 0.85, 2.7 + Math.cos((i * Math.PI) / 2 + 0.5) * 0.85, 0.95], [0, 0, -(i * Math.PI) / 2 - 0.5])), ball(DARK, [0.26, 0.26, 0.26], [0, 2.7, 0.95])]),
   g('stage', '小さなステージ', 'town', [4, 2], 160, BRIGHT, (c) => [box(WOOD, [3.9, 0.4, 1.9], [0, 0.2, 0]), box(c, [3.9, 2, 0.12], [0, 1.4, -0.86]), ...[-1.8, 1.8].map((x) => cyl(INK, [0.1, 2.5, 0.1], [x, 1.5, 0.8])), ...Array.from({ length: 7 }, (_, i) => lit(ball(i % 2 ? '#fff3b8' : '#ffd84d', [0.2, 0.2, 0.2], [-1.8 + i * 0.6, 2.7 - Math.sin((i / 6) * Math.PI) * 0.3, 0.8]))), cyl(INK, [0.05, 1, 0.05], [0, 0.9, 0.3]), ball('#8d97a3', [0.16, 0.2, 0.16], [0, 1.45, 0.3])]),
+  g('boots', '長靴の植木ばち', 'town', [1, 1], 20, BRIGHT, (c) => [...boot(c), ...[[-0.2, -0.12, 1.12], [0.02, -0.26, 1.3], [0.06, 0.02, 1.16]].flatMap(([x, z, y]) => [cyl(LEAF, [0.05, 0.5, 0.05], [x!, y! - 0.25, z!]), ball('#ffd35c', [0.26, 0.22, 0.26], [x!, y!, z!]), ball('#ffffff', [0.12, 0.12, 0.12], [x!, y! + 0.08, z! + 0.04])])]),
+  // 釣りができる水辺。町に1つだけ
+  g('spot', '釣りスポット', 'town', [3, 3], 1000, ['#4fb4dc', '#4fc7a6', '#8d8fe0'], (c) => [
+    cyl(STONE, [2.96, 0.26, 2.96], [0, 0.13, 0]), cyl(c, [2.56, 0.06, 2.56], [0, 0.26, 0]),
+    ...around(9, 1.36, (x, z, i) => ball(i % 2 ? '#b9b3a6' : '#e2ddd0', [0.42, 0.3, 0.42], [x, 0.28, z])),
+    ...[-0.36, 0, 0.36].map((x) => box(WOOD, [0.33, 0.1, 1.3], [x, 0.38, 0.86])), ...four(0.48, 0.5, (x, z) => cyl(DARK, [0.13, 0.7, 0.13], [x, 0.35, z + 0.86])),
+    ...[[-0.95, -0.6, 0.9], [-0.8, -0.8, 1.2], [-1.05, -0.35, 0.7]].flatMap(([x, z, h]) => [cyl(LEAF, [0.06, h!, 0.06], [x!, 0.2 + h! / 2, z!]), ball('#8a6242', [0.13, 0.32, 0.13], [x!, 0.2 + h!, z!])]),
+    cyl('#62a850', [0.5, 0.04, 0.42], [0.7, 0.3, -0.5]), ball('#ff9fc0', [0.22, 0.2, 0.22], [0.72, 0.4, -0.5]),
+    cyl(DARK, [0.1, 1.7, 0.1], [1.2, 0.85, 0.9]), box(WHITE, [0.95, 0.6, 0.08], [1.2, 1.6, 0.94]), ball('#4c8dff', [0.46, 0.26, 0.08], [1.15, 1.6, 0.99]), prism('#4c8dff', [0.24, 0.2, 0.06], [1.5, 1.6, 0.96], [0, 0, Math.PI / 2]),
+  ]),
   // ---- 家の中
   g('rug', '丸いラグ', 'home', [3, 3], 25, SOFT, (c) => [cyl(c, [2.9, 0.03, 2.9], [0, 0.015, 0]), cyl(WHITE, [2.2, 0.04, 2.2], [0, 0.02, 0]), cyl(c, [1.9, 0.05, 1.9], [0, 0.025, 0])], { flat: true }),
   g('mat', '長いラグ', 'home', [3, 2], 25, BRIGHT, (c) => [box(c, [2.9, 0.03, 1.8], [0, 0.015, 0]), ...[-0.9, 0, 0.9].map((x) => box(WHITE, [0.2, 0.04, 1.8], [x, 0.02, 0]))], { flat: true }),
@@ -154,11 +166,35 @@ const trophyParts = (id: string, color: string, steps: number): Part[] => [
 ];
 export const TROPHIES: Good[] = PLACES.map((q) => g(`trophy-${q.id}`, `${q.name}の記念碑`, 'both', [1, 1], 0, ['1', '2', '3', '4'], (c) => trophyParts(q.id, q.color, Number(c))));
 
-export const ALL: Good[] = [...GOODS, ...COLLECT, ...TROPHIES];
+// ---- 釣りで出るもの
+export const SPOT = 'spot';
+export const FISHABLE: string[] = GOODS.filter((x) => x.id !== 'path' && x.id !== SPOT).map((x) => x.id);
+export const goldOf = (id: string): string => `gold-${id}`;
+export const isGold = (id: string): boolean => id.startsWith('gold-');
+/** 明るさはそのままに、色だけを金にする */
+const GILT = ['#8f5a0c', '#c98a16', '#f2b625', '#ffd64f', '#ffefa6'];
+const gild = (q: Part): Part => {
+  const v = parseInt(q.c.slice(1), 16), l = (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 256;
+  return { ...q, c: GILT[Math.floor(l * GILT.length)]! };
+};
+const GOLDEN: Good[] = GOODS.filter((x) => FISHABLE.includes(x.id)).map((x) => ({
+  ...x, id: goldOf(x.id), name: `黄金の${x.name}`, price: 0, tints: [GOLD],
+  parts: () => [...x.parts(x.tints[0]!).map(gild), ...(x.flat ? [] : four(x.size[0] / 2 - 0.12, x.size[1] / 2 - 0.12, (a, b) => lit(gem('#fff6c2', [0.16, 0.26, 0.16], [a, 0.16, b]))))],
+}));
+/** 釣り上げたままの姿。長靴のほかは、色があせて傾いている */
+export const wreck = (id: string): Part[] => {
+  if (id === 'boots') return boot('#7b8a5e');
+  return good(id)!.parts(good(id)!.tints[0]!).map((q, i): Part => {
+    const v = parseInt(q.c.slice(1), 16), l = Math.round((0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) * 0.62), h = (k: number) => Math.min(255, l + k).toString(16).padStart(2, '0');
+    return { ...q, glow: false, c: `#${h(26)}${h(34)}${h(28)}`, rot: [(q.rot?.[0] ?? 0) + (i % 3 - 1) * 0.07, q.rot?.[1] ?? 0, (q.rot?.[2] ?? 0) + (i % 2 ? 0.1 : -0.06)] };
+  });
+};
+
+export const ALL: Good[] = [...GOODS, ...COLLECT, ...TROPHIES, ...GOLDEN];
 const BY = new Map(ALL.map((x) => [x.id, x]));
 export const good = (id: string): Good | undefined => BY.get(id);
 export const isWear = (id: string): boolean => ITEMS.some((i) => i.id === id && i.kind === 'wear');
-export const isCollection = (id: string): boolean => !GOODS.some((x) => x.id === id) && !isHouse(id);
+export const isCollection = (id: string): boolean => !GOODS.some((x) => x.id === id) && !isHouse(id) && !isGold(id);
 export const nameOf = (id: string): string => (id === 'home' ? '自分の家' : id === 'house' ? '建物' : good(id)?.name ?? '');
 
 export const WALLPAPER = ['#f6ead2', '#f7c9c4', '#bfe3cf', '#bcd7f3', '#d6caf3', '#3a4a6b'];

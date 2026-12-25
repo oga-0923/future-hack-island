@@ -1,5 +1,5 @@
 // マイタウンのルール。3Dにも画面にも頼らない。
-import { freshDesign, FLOORING, good, GOODS, HOUSE_PRICE, HOUSE_SIZE, isCollection, isHouse, WALLPAPER, type Design, type Where } from '../content/goods';
+import { freshDesign, FLOORING, good, GOODS, HOUSE_PRICE, HOUSE_SIZE, isCollection, isHouse, SPOT, WALLPAPER, type Design, type Where } from '../content/goods';
 import type { Save } from '../save';
 
 export interface Put {
@@ -118,9 +118,9 @@ export function away(t: Town, w: Where, u: number): Town | null {
 }
 
 export const priceOf = (id: string): number => (id === 'house' ? HOUSE_PRICE : GOODS.find((x) => x.id === id)?.price ?? Infinity);
-export const canBuy = (t: Town, bits: number, id: string): boolean => bits >= priceOf(id) && (id !== 'house' || (t.own.house ?? 0) < HOUSES - 1);
+export const canBuy = (t: Town, bits: number, id: string): boolean => bits >= priceOf(id) && (id !== 'house' || (t.own.house ?? 0) < HOUSES - 1) && (id !== SPOT || !t.own[SPOT]);
 /** 交換所: 置いていない品物1つを、同じか安い品物1つと替える */
-export const swappable = (give: string, take: string): boolean => give !== take && !isHouse(give) && !isHouse(take) && priceOf(take) <= priceOf(give) && priceOf(give) < Infinity;
+export const swappable = (give: string, take: string): boolean => give !== take && give !== SPOT && take !== SPOT && !isHouse(give) && !isHouse(take) && priceOf(take) <= priceOf(give) && priceOf(give) < Infinity;
 export function swap(t: Town, s: Owned, give: string, take: string): Town | null {
   if (!swappable(give, take) || spare(t, s, give) < 1) return null;
   return { ...t, own: { ...t.own, [give]: t.own[give]! - 1, [take]: (t.own[take] ?? 0) + 1 } };

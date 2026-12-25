@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type Group } from 'three';
 import type { Time } from './world';
 
 const h = new Date().getHours();
@@ -14,13 +14,25 @@ export const control = {
   doorTo: 0,
   ry: Math.PI,
   target: null as Vector3 | null,
+  /** 目的地の手前で通る所（橋の両はし） */
+  via: [] as Vector3[],
+  /** 橋のまん中で原点を移した量。カメラが同じだけ動いて、見た目はつながる */
+  hop: 0,
+  /** 島と町の、陸のかたまり */
+  isle: null as Group | null,
+  town: null as Group | null,
+  /** 橋のでき具合（0〜1） */
+  built: 1,
+  /** 釣りのようす。3Dの竿とうきが見る */
+  rod: 'idle' as 'idle' | 'wait' | 'bite' | 'pull',
   onArrive: null as (() => void) | null,
   stuck: 0,
   snap: true,
   joy: { x: 0, y: 0 },
   keys: new Set<string>(),
   time: (h >= 19 || h < 5 ? 'night' : h >= 16 ? 'evening' : 'day') as Time,
-  walkTo(x: number, z: number, then?: () => void) {
+  walkTo(x: number, z: number, then?: () => void, via: [number, number][] = []) {
+    this.via = via.map(([a, b]) => new Vector3(a, 0, b));
     this.target = new Vector3(x, 0, z);
     this.onArrive = then ?? null;
     this.stuck = 0;

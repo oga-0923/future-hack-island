@@ -1,20 +1,23 @@
 // 画面が変わるときの演出。幕が閉じている間に場所を入れかえ、開いたら場所の名前が残る。
-// 家は扉、町と島の間は舟と波、マップは丸い窓、ロックは門扉。行き先ごとに変えて、どこへ行くのかが見て分かるようにする
-import { useGame, type Curtain, type Look } from '../store';
+// 家は扉、町と島の間は乗船画面（2秒の舟の旅と、ひとことアドバイス）、マップは丸い窓、ロックは門扉。
+// 行き先ごとに変えて、どこへ行くのかが見て分かるようにする
+import { nextTip } from '../content/tips';
+import { useGame, type Curtain, type Look, type Shift } from '../store';
 import { control } from '../world/control';
 import { Face } from './Face';
 import { play } from './sound';
 
-/** [閉じるまで, 開くまで] ミリ秒。CSS の長さとそろえる */
-const TIME: Record<Curtain, [number, number]> = { door: [820, 480], boat: [900, 800], warp: [380, 460], lock: [430, 480] };
+/** [閉じるまで, 閉じたまま見せる, 開くまで] ミリ秒。CSS の長さとそろえる */
+const TIME: Record<Curtain, [number, number, number]> = { door: [820, 70, 480], boat: [400, 2000, 400], warp: [380, 70, 460], lock: [430, 70, 480] };
 const quiet = () => useGame.getState().save.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function travel(kind: Curtain, act: () => void, say: { title?: string; sub?: string; look?: Look } = {}): void {
   const g = useGame.getState();
   if (g.shift) return;
-  const { title = '', sub = '', look = null } = say, [out, into] = quiet() ? [160, 160] : TIME[kind];
-  const base = { kind, title, sub, look };
+  const { title = '', sub = '', look = null } = say, [out, hold, into] = quiet() ? [160, kind === 'boat' ? 2000 : 70, 160] : TIME[kind];
+  const base = { kind, title, sub, look, tip: kind === 'boat' ? nextTip() : '' };
   play(kind === 'boat' ? 'wave' : kind);
   control.target = control.onArrive = null;
+  control.via = [];
   // 町の側にいるときだけ、扉がある
   if (kind === 'door' && g.where === 'town') control.doorTo = 1;
   useGame.setState({ shift: { ...base, step: 'out' }, arrive: null });
@@ -33,31 +36,52 @@ export function travel(kind: Curtain, act: () => void, say: { title?: string; su
           useGame.setState({ shift: null });
           if (useGame.getState().visitor && kind === 'boat') play('bell');
         }, into);
-      }, 70);
+      }, hold);
     }
   }, out);
 }
 
-const Boat = () => (
-  <svg className="ship" viewBox="0 0 120 110" aria-hidden="true">
-    <path d="M60 8v66" stroke="#7d5636" strokeWidth="5" strokeLinecap="round" />
-    <path d="M65 12c26 14 34 34 36 54H65z" fill="#fff6df" /><path d="M55 24C40 36 32 50 30 66h25z" fill="#ffd84d" />
-    <path d="M12 74h96c-5 18-16 28-30 28H42c-14 0-25-10-30-28z" fill="#e4573d" /><path d="M12 74h96l-2 7H14z" fill="#ffffff" />
+const Swell = ({ c, i }: { c: string; i: number }) => (
+  <svg className={`swell s${i}`} viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill={c} d="M0 30Q50 0 100 30T200 30T300 30T400 30T500 30T600 30T700 30T800 30T900 30T1000 30T1100 30T1200 30V300H0z" /></svg>
+);
+const Isle = ({ side, town }: { side: string; town: boolean }) => (
+  <svg className={`isle ${side}`} viewBox="0 0 160 80" aria-hidden="true">
+    <path d="M0 80Q14 52 46 50T112 46T160 80z" fill="#6bb566" /><path d="M0 80Q10 66 30 66H132Q150 66 160 80z" fill="#f0dcae" />
+    {town ? <><path d="M50 52V34h22v18z" fill="#f6f3ea" /><path d="M45 36l16-14 16 14z" fill="#e4573d" /><path d="M88 50V26h18v24z" fill="#a9cdf2" /><path d="M84 28l13-13 13 13z" fill="#3f7fd6" /></> : <><path d="M72 50V14h12v36z" fill="#f3f0e8" /><circle cx="78" cy="11" r="7" fill="#ffd84d" /><circle cx="46" cy="42" r="11" fill="#4f9c58" /><circle cx="112" cy="40" r="12" fill="#4f9c58" /></>}
   </svg>
 );
-const Wave = ({ c, i }: { c: string; i: number }) => (
-  <svg className={`wave w${i}`} viewBox="0 0 1200 1000" preserveAspectRatio="none" aria-hidden="true"><path fill={c} d="M0 60Q75 0 150 60T300 60T450 60T600 60T750 60T900 60T1050 60T1200 60V1000H0z" /></svg>
-);
+/** 乗船画面。自分の乗った舟が、行き先へ進む。下にひとことアドバイス */
+function Voyage({ s }: { s: Shift }) {
+  const look = useGame((g) => g.save.look), home = s.title === '島';
+  return (
+    <div className={`voy ${control.time}`}>
+      <i className="sun" /><i className="cloud c1" /><i className="cloud c2" /><i className="cloud c3" />
+      <Isle side="from" town={home} /><Isle side="to" town={!home} />
+      <Swell c="#7cc4e4" i={1} /><Swell c="#4fa9d6" i={2} />
+      <div className="ship">
+        <span className="rider"><Face look={look} size={64} bg="none" /></span>
+        <svg viewBox="0 0 120 110" aria-hidden="true">
+          <path d="M74 6v70" stroke="#7d5636" strokeWidth="5" strokeLinecap="round" />
+          <path d="M79 10c24 14 31 34 33 54H79z" fill="#fff6df" /><path d="M74 6l-16 7 16 7z" fill="#ffd84d" />
+          <path d="M8 74h104c-5 20-16 30-30 30H40c-16 0-27-10-32-30z" fill="#e4573d" /><path d="M8 74h104l-2 8H10z" fill="#ffffff" />
+        </svg>
+      </div>
+      <Swell c="#2f86bd" i={3} /><Swell c="#1f6fa8" i={4} />
+      <div className="where">{s.look && <Face look={s.look} size={72} bg="#ffffff" />}<b>{s.title}へ</b>{s.sub && s.sub !== 'FUTURE HACK ISLAND' && <span>{s.sub}</span>}</div>
+      <p className="tip"><b>TIPS</b><span>{s.tip}</span></p>
+    </div>
+  );
+}
 export function Scene() {
   const s = useGame((g) => g.shift), calm = useGame((g) => g.save.settings.calm);
   if (!s) return null;
+  // 舟だけは、進んでいる途中で作り直さない（key を変えない）
+  if (s.kind === 'boat') return <div className={`shift k-boat ${s.step}`} role="status"><Voyage s={s} /></div>;
   if (calm || matchMedia('(prefers-reduced-motion: reduce)').matches) return <div className={`shift plain-${s.step}`} />;
   return (
     <div key={s.step} className={`shift k-${s.kind} ${s.step}`} aria-hidden="true">
       {(s.kind === 'door' || s.kind === 'warp') && <i className="iris" />}
       {s.kind === 'lock' && <><i className="gate top" /><i className="gate bottom" /><b className="bolt"><i /></b></>}
-      {s.kind === 'boat' && <><Wave c="#8fd3ec" i={1} /><Wave c="#4fa9d6" i={2} /><Boat /><Wave c="#1f6fa8" i={3} /></>}
-      {s.kind === 'boat' && s.title && <div className="where">{s.look && <Face look={s.look} size={84} bg="#ffffff" />}<b>{s.title}</b>{s.sub && <span>{s.sub}</span>}</div>}
     </div>
   );
 }
