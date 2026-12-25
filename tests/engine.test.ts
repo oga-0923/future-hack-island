@@ -91,7 +91,7 @@ describe('12個から8つを選ぶ', () => {
   });
 });
 
-describe('カプセル', () => {
+describe('宝箱', () => {
   it('同じものは出ず、20回で全部そろう', () => {
     const own: string[] = [];
     let seed = 1;

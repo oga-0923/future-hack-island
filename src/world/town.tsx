@@ -3,9 +3,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { FLOORING, good, houseParts, isWear, WALLPAPER, type Part, type Where } from '../content/goods';
-import { AREA_OF, find, LAND, sizeOf, STALLS, tintOf, type Put } from '../engine/town';
+import { AREA_OF, find, LAND, sizeOf, STALLS, tintOf, walk, type Put } from '../engine/town';
 import type { Look } from '../save';
-import { useGame, type Door } from '../store';
+import { townOf, useGame, type Door } from '../store';
 import { play } from '../ui/sound';
 import { control } from './control';
 import { GLOW, model, SOLID } from './model';
@@ -27,7 +27,7 @@ const DOLL: Look = { skin: '#f4f1ea', hair: 'none', hairColor: '#f4f1ea', top: '
 
 export const keyOf = (p: Put, color: string): string => (p.d ? `house|${Object.values(p.d).join('|')}` : `${p.id}|${color}`);
 function Thing({ p }: { p: Put }) {
-  const color = useGame((s) => tintOf(p, s.save));
+  const color = useGame((s) => (s.guest ? good(p.id)?.tints[p.c] ?? '#ffffff' : tintOf(p, s.save)));
   const on = useGame((s) => s.sel === p.u && s.panel?.kind === 'edit');
   const ref = useRef<THREE.Group>(null), pop = useRef(0);
   const g = good(p.id);
@@ -77,7 +77,7 @@ function Frame({ w, d }: { w: number; d: number }) {
     </group>
   );
 }
-const Things = ({ w }: { w: Where }) => useGame((s) => s.save.town[w]).map((p) => <Thing key={p.u} p={p} />);
+const Things = ({ w }: { w: Where }) => useGame((s) => townOf(s)[w]).map((p) => <Thing key={p.u} p={p} />);
 
 /** 地面をさしたとき: つくる画面なら動かし、ふだんは歩く */
 const press = (e: { delta: number; point: THREE.Vector3; stopPropagation(): void }) => {
@@ -135,7 +135,7 @@ function Stall({ id }: { id: 'shop' | 'swap' }) {
   const near = useGame((s) => s.door === id), show = useGame((s) => !s.panel || s.panel.kind === 'edit');
   return (
     <group position={[x, 0, z]} onClick={(e) => {
-      if (e.delta > 8 || useGame.getState().panel) return;
+      if (e.delta > 8 || useGame.getState().panel || useGame.getState().guest) return;
       e.stopPropagation();
       control.walkTo(x, z + 1.5, () => useGame.getState().open({ kind: id }));
     }}>
@@ -155,7 +155,8 @@ function Stall({ id }: { id: 'shop' | 'swap' }) {
 
 export function Town() {
   const geo = useMemo(() => ({ grass: land(0, 0.7), sand: land(1.9, 0.5), foam: land(2.5, 0.01) }), []);
-  const name = useGame((s) => s.save.town.name), home = useGame((s) => find(s.save.town, 'town', s.save.town.town.find((p) => p.id === 'home')!.u)!);
+  const name = useGame((s) => (s.guest ? '友達の町' : s.save.town.name)), home = useGame((s) => townOf(s).town.find((p) => p.id === 'home')!);
+  const guest = useGame((s) => s.guest);
   const show = useGame((s) => !s.panel || s.panel.kind === 'edit');
   return (
     <group>
@@ -170,19 +171,52 @@ export function Town() {
       <Stall id="shop" />
       <Stall id="swap" />
       {/* 町の名前の看板 */}
-      <group position={[3.4, 0, 9]} rotation-y={-0.2} scale={0.7}>
+      <group name="sign" position={[3.4, 0, 9]} rotation-y={-0.2} scale={0.7}>
         {[-0.95, 0.95].map((x) => <Pole key={x} c="#7d5636" r={0.08} h={1.5} at={[x, 0.75, 0]} />)}
         <Box c="#c98d50" size={[2.7, 0.8, 0.14]} at={[0, 1.4, 0]} />
         <Label text={name || 'マイタウン'} at={[0, 1.42, 0.2]} h={Math.min(0.5, 2.6 / Math.max(5, name.length))} bg="none" fg="#ffffff" />
       </group>
       <Grid w="town" />
       <Things w="town" />
-      {show && <Label text="自分の家" at={[home.x, 0.5 + home.d!.floors * 1.7 + 2.5, home.z]} h={0.42} bg="#16243acc" />}
+      {guest && <Owner look={guest.look} home={home} />}
+      {show && <Label text={guest ? '友達の家' : '自分の家'} at={[home.x, 0.5 + home.d!.floors * 1.7 + 2.5, home.z]} h={0.42} bg="#16243acc" />}
     </group>
   );
 }
+/** 友達の町の持ち主。家の前で迎える */
+function Owner({ look, home }: { look: Look; home: Put }) {
+  const a = (home.r * Math.PI) / 2, ref = useRef<THREE.Group>(null);
+  const [x, z] = useMemo(() => walk(townOf(useGame.getState()), 'town', home.x + Math.sin(a) * 2.6 + Math.cos(a) * 1.3, home.z + Math.cos(a) * 2.6 - Math.sin(a) * 1.3), [home, a]);
+  useFrame((_, dt) => {
+    const want = Math.atan2(control.pos.x - x, control.pos.z - z), r = ref.current!.rotation;
+    r.y += (((want - r.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5);
+  });
+  return <group position={[x, 0, z]}><group ref={ref}><Person look={look} /></group><Label text="ようこそ！" at={[0, 2.35, 0]} h={0.42} bg="#16243acc" /></group>;
+}
+/** 町ぜんたいの写真。カードにのせるので、町の名前の看板は写さない */
+export function Shot() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    control.shot = (g, w, h) => {
+      const size = gl.getSize(new THREE.Vector2()), ratio = gl.getPixelRatio(), cam = new THREE.PerspectiveCamera(30, w / h, 1, 400), sign = scene.getObjectByName('sign');
+      cam.position.set(0, 20, 28);
+      cam.lookAt(0, 0.8, -0.8);
+      cam.updateMatrixWorld();
+      if (sign) sign.visible = false;
+      gl.setPixelRatio(1);
+      gl.setSize(w, h, false);
+      gl.render(scene, cam);
+      g.drawImage(gl.domElement, 0, 0, w, h);
+      if (sign) sign.visible = true;
+      gl.setPixelRatio(ratio);
+      gl.setSize(size.x, size.y, false);
+    };
+    return () => { control.shot = null; };
+  }, [gl, scene]);
+  return null;
+}
 export function Home() {
-  const { wall, floor } = useGame((s) => s.save.town), o = AREA_OF.home, w = WALLPAPER[wall]!, f = FLOORING[floor]!;
+  const { wall, floor } = useGame(townOf), o = AREA_OF.home, w = WALLPAPER[wall]!, f = FLOORING[floor]!;
   const night = control.time === 'night';
   return (
     <group>
@@ -217,8 +251,8 @@ export function useTownDoor(): () => void {
     if (g.where === 'island') d = at(0, 18.4, 1.9) ? 'boat' : null;
     else if (g.where === 'home') d = at(0, 4, 1.4) ? 'exit' : null;
     else {
-      const h = g.save.town.town.find((p) => p.id === 'home')!, a = (h.r * Math.PI) / 2;
-      d = at(STALLS.shop[0], STALLS.shop[1] + 1.4, 1.9) ? 'shop' : at(STALLS.swap[0], STALLS.swap[1] + 1.4, 1.9) ? 'swap' : at(h.x + Math.sin(a) * 1.9, h.z + Math.cos(a) * 1.9, 1.3) ? 'home' : at(0, 11.4, 1.3) ? 'back' : null;
+      const h = townOf(g).town.find((p) => p.id === 'home')!, a = (h.r * Math.PI) / 2;
+      d = !g.guest && at(STALLS.shop[0], STALLS.shop[1] + 1.4, 1.9) ? 'shop' : !g.guest && at(STALLS.swap[0], STALLS.swap[1] + 1.4, 1.9) ? 'swap' : at(h.x + Math.sin(a) * 1.9, h.z + Math.cos(a) * 1.9, 1.3) ? 'home' : at(0, 11.4, 1.3) ? 'back' : null;
     }
     if (d !== g.door) useGame.setState({ door: d });
   };

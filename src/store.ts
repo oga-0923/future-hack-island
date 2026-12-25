@@ -4,6 +4,7 @@ import type { Phase } from './content/types';
 import { dueList, update } from './engine/review';
 import { advance, exists, next, pick, type Next } from './engine/run';
 import { away, canBuy, move, priceOf, put, swap, turn, type Town } from './engine/town';
+import { clean, decode, type Guest } from './engine/code';
 import type { Where } from './content/goods';
 import { control } from './world/control';
 import { emptySave, readSave, type PlaceId, type Save } from './save';
@@ -25,6 +26,7 @@ export type Panel =
   | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
   /** 町や家の中をつくる / 建物のデザイン / ショップ / 交換所 */
   | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' }
+  | { kind: 'friends' }
   | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
 /** 装置のいまの状態。3Dと操作パネルの両方が見る */
@@ -71,6 +73,8 @@ interface State {
   /** いまいる所 */
   where: Stage;
   door: Door | null;
+  /** 見に来ている友達の町。null なら自分の町 */
+  guest: (Guest & { code: string }) | null;
   /** つくる画面で選んでいるもの */
   sel: number | null;
   /** さした場所に入らなかった */
@@ -92,6 +96,9 @@ interface State {
   win(p: PlaceId, step: Next | null, lucky: boolean): Win;
   buy(id: string): boolean;
   go(to: Stage): void;
+  /** 合言葉の町へ行く。読めなければ false */
+  visit(code: string): boolean;
+  leave(): void;
   /** 町を書きかえる。null が返ったら何もしない */
   town(f: (t: Town, s: Save) => Town | null): boolean;
   putDown(id: string): boolean;
@@ -103,6 +110,8 @@ interface State {
   burst(at: [number, number, number], power: number, color: string): void;
   reset(): void;
 }
+/** いま見ている町（友達の町か、自分の町） */
+export const townOf = (s: Pick<State, 'guest' | 'save'>): Town => s.guest?.town ?? s.save.town;
 export const useGame = create<State>((set, get) => ({
   save: load(),
   panel: { kind: 'title' },
@@ -111,6 +120,7 @@ export const useGame = create<State>((set, get) => ({
   warp: null,
   where: 'island',
   door: null,
+  guest: null,
   sel: null,
   tight: false,
   fx: { n: 0, at: [0, 0, 0], power: 0, color: '#fff' },
@@ -167,7 +177,7 @@ export const useGame = create<State>((set, get) => ({
     return true;
   },
   go: (to) => {
-    const from = get().where, home = get().save.town.town.find((p) => p.id === 'home')!;
+    const from = get().where, home = townOf(get()).town.find((p) => p.id === 'home')!;
     // 家から出たときは扉の前、それ以外は舟の前に立つ
     const a = (home.r * Math.PI) / 2, at = to === 'island' ? [0, 17.4] : to === 'home' ? [0, 3] : from === 'home' ? [home.x + Math.sin(a) * 2.3, home.z + Math.cos(a) * 2.3] : [0, 10];
     control.pos.set(at[0]!, 0, at[1]!);
@@ -175,16 +185,28 @@ export const useGame = create<State>((set, get) => ({
     control.target = control.onArrive = null;
     control.snap = true;
     control.view.set(home.x, 0, home.z + 3);
-    set({ where: to, door: null, near: null, sel: null, panel: null, banner: null });
+    set({ where: to, ...(to === 'island' && { guest: null }), door: null, near: null, sel: null, panel: null, banner: null });
+  },
+  visit: (text) => {
+    const g = decode(text);
+    if (!g) return false;
+    set({ guest: { ...g, code: clean(text) }, where: 'island' });
+    get().go('town');
+    return true;
+  },
+  leave: () => {
+    set({ guest: null, where: 'island' });
+    get().go('town');
   },
   town: (f) => {
+    if (get().guest) return false;
     const s = get().save, t = f(s.town, s);
     if (t) get().patch(() => ({ town: t }));
     return !!t;
   },
   putDown: (id) => {
     const s = get().save, w = get().where;
-    if (w === 'island') return false;
+    if (w === 'island' || get().guest) return false;
     const r = put(s.town, s, w, id, w === 'town' ? control.view.x : 0, w === 'town' ? control.view.z : 0);
     if (!r) return false;
     get().patch(() => ({ town: r.town }));
@@ -215,6 +237,6 @@ export const useGame = create<State>((set, get) => ({
   burst: (at, power, color) => set({ fx: { n: get().fx.n + 1, at, power, color } }),
   reset: () => {
     get().patch(emptySave);
-    set({ panel: { kind: 'title' }, lab: freshLab(), near: null, where: 'island', door: null, sel: null });
+    set({ panel: { kind: 'title' }, lab: freshLab(), near: null, where: 'island', guest: null, door: null, sel: null });
   },
 }));

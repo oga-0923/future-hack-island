@@ -7,6 +7,8 @@ export const control = {
   pos: new Vector3(0, 0, 9),
   /** 町をつくるとき、画面のまん中に見る所 */
   view: new Vector3(0, 0, 0),
+  /** 町の写真をとって、絵に描きこむ */
+  shot: null as ((g: CanvasRenderingContext2D, w: number, h: number) => void) | null,
   ry: Math.PI,
   target: null as Vector3 | null,
   onArrive: null as (() => void) | null,

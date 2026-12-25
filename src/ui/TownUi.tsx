@@ -1,11 +1,12 @@
 // マイタウンの画面。町のボタン、つくる画面、建物のデザイン、ショップ、交換所
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ALL, DECOS, FLOORING, freshDesign, good, GOODS, houseParts, nameOf, isCollection, ROOFS, SHAPES, TOPS, WALLPAPER, WALLS, type Design } from '../content/goods';
 import { canBuy, design, find, HOUSES, LIMIT, owned, priceOf, spare, swappable, tint, tintOf } from '../engine/town';
 import { useGame, type Door } from '../store';
 import { control } from '../world/control';
 import { picture } from '../world/model';
 import { Page } from './Pages';
+import { pay } from './pay';
 import { play } from './sound';
 
 export const DOORS: Record<Door, string> = { boat: '舟でマイタウンへ', back: '舟で島へ戻る', shop: 'ショップを見る', swap: '交換所を見る', home: '家に入る', exit: '外に出る' };
@@ -13,6 +14,7 @@ export function enterDoor(d: Door): void {
   const g = useGame.getState();
   play(d === 'shop' || d === 'swap' ? 'tap' : 'open');
   if (d === 'shop' || d === 'swap') g.open({ kind: d });
+  else if (d === 'back' && g.guest) g.leave();
   else g.go(d === 'back' ? 'island' : d === 'home' ? 'home' : 'town');
 }
 
@@ -33,6 +35,7 @@ export function TownHud() {
       <nav className="menu">
         <button className="hot" onClick={edit}>{where === 'town' ? '町をつくる' : '模様替え'}</button>
         <button onClick={() => enterDoor(where === 'town' ? 'home' : 'exit')}>{where === 'town' ? '家に入る' : '外に出る'}</button>
+        {where === 'town' && <button onClick={() => { play('tap'); open({ kind: 'friends' }); }}>友達の町</button>}
         <button onClick={() => { play('tap'); open({ kind: 'avatar' }); }}>身じたく</button>
         <button onClick={() => { play('open'); go('island'); }}>島へ戻る</button>
       </nav>
@@ -102,7 +105,7 @@ export function Edit() {
             {list.map((id) => <li key={id}><button onClick={() => add(id)}><Pic id={id} c={id.startsWith('trophy') ? tintOf({ id, c: 0 }, save) : undefined} /><span>{nameOf(id)}</span>{spare(t, save, id) > 1 && <em>{spare(t, save, id)}</em>}</button></li>)}
             {tab === 'goods' && <li><button className="more" onClick={() => { play('tap'); open({ kind: 'shop' }); }}><b>＋</b><span>ショップ</span></button></li>}
           </ul>
-          {!list.length && tab === 'treasure' && <p>{where === 'home' ? 'ここに飾れるコレクションは、まだ手もとにない。' : 'まだ手もとにない。'}島で CLEAR すると、カプセルから出てくる。PHASE UP すると、記念碑が手に入る。</p>}
+          {!list.length && tab === 'treasure' && <p>{where === 'home' ? 'ここに飾れるコレクションは、まだ手もとにない。' : 'まだ手もとにない。'}島で CLEAR すると、宝箱から出てくる。PHASE UP すると、記念碑が手に入る。</p>}
         </>
       )}
     </section>
@@ -144,12 +147,15 @@ export function Shop() {
   const { save, where, buyGood } = useGame();
   const [w, setW] = useState<'town' | 'home'>(where === 'home' ? 'home' : 'town');
   const [got, setGot] = useState('');
+  // 演出の間だけ、まだ流れ出ていない分を財布に足して見せる
+  const [flow, setFlow] = useState(0);
+  const purse = useRef<HTMLParagraphElement>(null);
   const list = [...(w === 'town' ? ['house'] : []), ...GOODS.filter((g) => g.where === w).map((g) => g.id)];
   return (
     <Page title="ショップ" back={back(where)}>
       <div className="shop-top">
         <div className="tabs" role="group" aria-label="売り場">{([['town', '町のもの'], ['home', '家の中のもの']] as const).map(([k, v]) => <button key={k} aria-pressed={w === k} onClick={() => setW(k)}>{v}</button>)}</div>
-        <p className="wallet"><i />{save.bits}<span className="sr">ビット</span></p>
+        <p ref={purse} className={`wallet ${flow ? 'pour' : ''}`}><i />{save.bits + flow}<span className="sr">ビット</span></p>
       </div>
       <p className="fine" role="status">{got ? `${got}を手に入れた。「${w === 'town' ? '町をつくる' : '模様替え'}」で置ける。` : '同じものを、いくつでも持てる。色は、置いてから変えられる。'}</p>
       <ul className="goods">
@@ -160,7 +166,7 @@ export function Shop() {
               <Pic id={id} />
               <b>{nameOf(id)}</b>
               <small>{id === 'house' ? '形も色も自分で決める' : n ? `持っている数 ${n}` : ' '}</small>
-              <button disabled={!canBuy(save.town, save.bits, id)} aria-label={`${nameOf(id)}を ${priceOf(id)}ビットで手に入れる`} onClick={() => { if (buyGood(id)) { play('coin'); setGot(nameOf(id)); } }}>{full ? 'これ以上は建てられない' : <><i />{priceOf(id)}</>}</button>
+              <button disabled={!canBuy(save.town, save.bits, id)} aria-label={`${nameOf(id)}を ${priceOf(id)}ビットで手に入れる`} onClick={(e) => { const li = e.currentTarget.closest('li')!; if (buyGood(id)) { pay(purse.current!, li, priceOf(id), (d) => setFlow((v) => v + d)); setGot(nameOf(id)); } }}>{full ? 'これ以上は建てられない' : <><i />{priceOf(id)}</>}</button>
             </li>
           );
         })}

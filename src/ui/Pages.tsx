@@ -3,7 +3,7 @@ import { ITEMS, PRICE, RARITY } from '../content/items';
 import { PLACES } from '../content/places';
 import { phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type Look } from '../store';
-import { EXTRAS, HAIRS } from '../world/person';
+import { EXTRAS, HAIR_COLORS, HAIRS, PANTS, SHIRTS, SKINS } from '../content/looks';
 import { play } from './sound';
 
 export function Title() {
@@ -21,11 +21,11 @@ export function Title() {
 }
 
 const OPTIONS: { key: keyof Look; label: string; color: boolean; items: string[]; names?: Record<string, string> }[] = [
-  { key: 'skin', label: '肌', color: true, items: ['#f8dcc4', '#f0c7a0', '#d9a47c', '#a9744f', '#75492f'] },
+  { key: 'skin', label: '肌', color: true, items: SKINS },
   { key: 'hair', label: '髪型', color: false, items: HAIRS, names: { short: 'ショート', bob: 'ボブ', long: 'ロング', bun: 'おだんご', curly: 'カール', spiky: 'スパイキー' } },
-  { key: 'hairColor', label: '髪の色', color: true, items: ['#2f2622', '#6b4430', '#b5542e', '#d8b26a', '#8d8f98', '#4b5fb5'] },
-  { key: 'top', label: '上の服', color: true, items: ['#f2f4f8', '#26344f', '#f2674a', '#22b08a', '#f2c14e', '#8b6cf0'] },
-  { key: 'bottom', label: '下の服', color: true, items: ['#2b3a55', '#3c3c44', '#6b5844', '#8a93a8', '#5a4668'] },
+  { key: 'hairColor', label: '髪の色', color: true, items: HAIR_COLORS },
+  { key: 'top', label: '上の服', color: true, items: SHIRTS },
+  { key: 'bottom', label: '下の服', color: true, items: PANTS },
 ];
 const EXTRA_NAMES: Record<string, string> = { none: 'なし', glasses: 'めがね', cap: 'キャップ', beret: 'ベレー帽', scarf: 'マフラー', headphones: 'ヘッドホン' };
 export function Avatar() {
@@ -87,7 +87,7 @@ export function Items() {
       <section className="stats">
         <p><small>ビット</small><b>{save.bits}</b></p><p><small>最高連鎖</small><b>{save.best}</b></p><p><small>クリア</small><b>{save.clears}</b></p><p><small>集めた数</small><b>{save.items.length}<span>/{ITEMS.length}</span></b></p>
       </section>
-      <p className="fine">クリアのたびに、カプセルから1つ出ます。同じものは出ません。待ちきれないときは、ビットで選んで手に入れられます。集めたものは、マイタウンにも飾れます。</p>
+      <p className="fine">クリアのたびに、宝箱から1つ出ます。同じものは出ません。待ちきれないときは、ビットで選んで手に入れられます。集めたものは、マイタウンにも飾れます。</p>
       <ul className="items">
         {ITEMS.map((i) => {
           const own = save.items.includes(i.id), price = PRICE[i.rarity];

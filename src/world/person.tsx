@@ -47,7 +47,6 @@ function face(kind: 'open' | 'blink'): THREE.CanvasTexture {
   return t;
 }
 
-export const HAIRS = ['short', 'bob', 'long', 'bun', 'curly', 'spiky'];
 function Hair({ kind, c }: { kind: string; c: string }) {
   const cap = (
     <mesh material={toon(c)} position={[0, 0.03, -0.02]} rotation-x={-0.5} castShadow>
@@ -73,7 +72,6 @@ function Hair({ kind, c }: { kind: string; c: string }) {
   );
 }
 
-export const EXTRAS = ['none', 'glasses', 'cap', 'beret', 'scarf', 'headphones'];
 function HeadExtra({ kind }: { kind: string }) {
   if (kind === 'glasses' || kind === 'goggles') {
     const up = kind === 'goggles' ? 0.2 : 0;

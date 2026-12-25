@@ -5,14 +5,14 @@ import { GUIDE, PLACES } from '../content/places';
 import { problem, setsOf } from '../content/sets';
 import type { Phase } from '../content/types';
 import { dueList } from '../engine/review';
-import { useGame, type Panel, type PlaceId } from '../store';
+import { townOf, useGame, type Panel, type PlaceId } from '../store';
 import { DEVICES } from './devices';
 import { control } from './control';
 import { AREA, CENTER, RADIUS, resolve, scatter, STAND, type Spot } from './layout';
 import { ECHO_AT, Echoes, Fireworks, Lamps, Landmark, Plaza } from './landmarks';
 import { Ball, Box, Label, leafy, Pole, toon } from './parts';
 import { Person } from './person';
-import { Boat, Home, Pan, Town, townCamera, useTownDoor } from './town';
+import { Boat, Home, Pan, Shot, Town, townCamera, useTownDoor } from './town';
 import { walk } from '../engine/town';
 
 export type Time = 'day' | 'evening' | 'night';
@@ -263,7 +263,7 @@ function Player() {
     if (walking.current) {
       const s = (SPEED * Math.min(1, l)) / l;
       const nx = control.pos.x + vx * s * dt, nz = control.pos.z + vz * s * dt;
-      const [x, z] = g.where === 'island' ? resolve(nx, nz) : walk(g.save.town, g.where, nx, nz);
+      const [x, z] = g.where === 'island' ? resolve(nx, nz) : walk(townOf(g), g.where, nx, nz);
       control.pos.set(x, 0, z);
       control.ry = Math.atan2(vx, vz);
     }
@@ -421,7 +421,7 @@ function Dev() {
 }
 
 export function World() {
-  const quality = useGame((s) => s.save.settings.quality), where = useGame((s) => s.where);
+  const quality = useGame((s) => s.save.settings.quality), where = useGame((s) => s.where), of = useGame((s) => s.guest?.code ?? 'mine');
   return (
     <Canvas key={quality} shadows={quality === 'high'} dpr={quality === 'high' ? [1, 2] : 1} camera={{ fov: 36, near: 0.3, far: 420, position: [0, 21, 34] }} gl={{ antialias: true, powerPreference: 'high-performance' }} flat>
       <Rig quality={quality} />
@@ -433,11 +433,12 @@ export function World() {
           <Boat at={[2.6, -0.5, 20.6]} />
         </>
       )}
-      {where === 'town' && <Town />}
-      {where === 'home' && <Home />}
+      {where === 'town' && <Town key={of} />}
+      {where === 'home' && <Home key={of} />}
       <Fireworks />
       <Player />
       <Pan />
+      <Shot />
       {import.meta.env.DEV && <Dev />}
     </Canvas>
   );

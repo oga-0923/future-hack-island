@@ -121,7 +121,7 @@ export function houseParts(d: Design): Part[] {
   return out;
 }
 
-// ---- 集めたもの。カプセルから出たものと、PHASE UP の記念碑は、ここで飾れる
+// ---- 集めたもの。宝箱から出たものと、PHASE UP の記念碑は、ここで飾れる
 const RARE = { N: '#8fb4d8', R: '#ff8ac6', L: GOLD };
 const TRAIL: Record<string, string[]> = { petal: ['#ff9fc0', '#ffd0df'], bubble: ['#bfefff', '#ffffff'], spark: ['#ffd84d', '#ff7a4d'], aurora: ['#7df0d0', '#8bb8ff', '#c79bff'] };
 const PLAZA: Record<string, { size: [number, number]; air?: boolean; sky?: boolean; parts: Part[] }> = {

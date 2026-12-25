@@ -233,7 +233,7 @@ export function Lamps({ total, lit, color }: { total: number; lit: number; color
   );
 }
 
-/** カプセルから出た、広場の飾り */
+/** 宝箱から出た、広場の飾り */
 export function Plaza() {
   const items = useGame((s) => s.save.items);
   const fly = useRef<THREE.Group>(null);

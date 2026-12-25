@@ -5,6 +5,7 @@ import { useGame } from '../store';
 import { control } from '../world/control';
 import { World } from '../world/world';
 import { About } from './About';
+import { Friends, GuestHud } from './Friends';
 import { Joystick } from './Joystick';
 import { LabPanel } from './LabPanel';
 import { Avatar, Items, MapView, Settings, Title } from './Pages';
@@ -65,7 +66,7 @@ function useRest(): [string | null, () => void] {
 }
 
 export function App() {
-  const { panel, near, door, where, banner, open, save } = useGame();
+  const { panel, near, door, where, guest, banner, open, save } = useGame();
   const [rest, closeRest] = useRest();
   useKeys();
   const kind = panel?.kind;
@@ -78,11 +79,11 @@ export function App() {
       <div className="world" inert={busy}><World /></div>
       {!panel && (
         <>
-          {where === 'island' ? <Hud /> : <TownHud />}
+          {where === 'island' ? <Hud /> : guest ? <GuestHud /> : <TownHud />}
           <Joystick />
           {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
           {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
-          {!near && door && <button className="talk-btn" onClick={() => enterDoor(door)}>{DOORS[door]}<kbd>E</kbd></button>}
+          {!near && door && <button className="talk-btn" onClick={() => enterDoor(door)}>{door === 'back' && guest ? '舟で自分の町へ' : DOORS[door]}<kbd>E</kbd></button>}
         </>
       )}
       {panel?.kind === 'title' && <Title />}
@@ -99,6 +100,7 @@ export function App() {
       {panel?.kind === 'design' && <DesignPanel u={panel.u} />}
       {panel?.kind === 'shop' && <Shop />}
       {panel?.kind === 'swap' && <Swap />}
+      {panel?.kind === 'friends' && <Friends />}
       {rest && !busy && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
     </div>
   );
