@@ -4,12 +4,14 @@ import { goalName, phaseName, toPhaseUp } from '../engine/run';
 import { useGame } from '../store';
 import { control } from '../world/control';
 import { World } from '../world/world';
-import { About } from './About';
+import { About, Policy } from './About';
 import { Friends, GuestHud } from './Friends';
 import { Joystick } from './Joystick';
 import { LabPanel } from './LabPanel';
 import { Avatar, Items, MapView, Settings, Title } from './Pages';
+import { Profile } from './Profile';
 import { PhaseUp, Run } from './Run';
+import { Arrive, Knock, Scene, travel } from './Scene';
 import { music, play } from './sound';
 import { Talk } from './Talk';
 import { DesignPanel, DOORS, Edit, editKey, enterDoor, Shop, Swap, TownHud } from './TownUi';
@@ -21,6 +23,7 @@ function useKeys() {
     const down = (e: KeyboardEvent) => {
       if ((e.target instanceof Element && e.target.closest('input,select,textarea')) || e.metaKey || e.ctrlKey) return;
       const g = useGame.getState(), k = e.key.toLowerCase();
+      if (g.shift) { e.preventDefault(); return; }
       if (!g.panel) {
         control.keys.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
@@ -81,6 +84,8 @@ export function App() {
         <>
           {where === 'island' ? <Hud /> : guest ? <GuestHud /> : <TownHud />}
           <Joystick />
+          <Arrive />
+          <Knock />
           {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
           {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
           {!near && door && <button className="talk-btn" onClick={() => enterDoor(door)}>{door === 'back' && guest ? '舟で自分の町へ' : DOORS[door]}<kbd>E</kbd></button>}
@@ -100,7 +105,10 @@ export function App() {
       {panel?.kind === 'design' && <DesignPanel u={panel.u} />}
       {panel?.kind === 'shop' && <Shop />}
       {panel?.kind === 'swap' && <Swap />}
-      {panel?.kind === 'friends' && <Friends />}
+      {panel?.kind === 'friends' && <Friends key={panel.tab} tab={panel.tab} />}
+      {panel?.kind === 'profile' && <Profile />}
+      {panel?.kind === 'policy' && <Policy />}
+      <Scene />
       {rest && !busy && <div className="toast" role="status"><p>{rest}</p><button onClick={closeRest}>わかった</button></div>}
     </div>
   );
@@ -108,7 +116,7 @@ export function App() {
 
 function Hud() {
   const { save, open } = useGame();
-  const go = (kind: 'map' | 'items' | 'avatar' | 'settings') => () => { play('tap'); open({ kind }); };
+  const go = (kind: 'map' | 'items' | 'friends' | 'profile' | 'settings') => () => { play('tap'); open({ kind }); };
   // いちばん近い変化を、いつも1つだけ見せる
   const goal = PLACES.filter((p) => save.booted[p.id]).map((p) => ({ p, b: toPhaseUp(p.id, save.places[p.id], save.first) })).filter((g) => g.b).sort((a, b) => a.b!.total - a.b!.done - (b.b!.total - b.b!.done))[0];
   return (
@@ -116,7 +124,7 @@ function Hud() {
       <div className="status">
         <p className="wallet"><i />{save.bits}<span className="sr">ビット</span></p>
         {goal && (
-          <button className="goal-chip" style={{ '--c': goal.p.color } as React.CSSProperties} onClick={() => useGame.setState({ warp: goal.p.id })}>
+          <button className="goal-chip" style={{ '--c': goal.p.color } as React.CSSProperties} onClick={() => travel('warp', () => useGame.setState({ warp: goal.p.id }))}>
             <small>{goal.p.name}</small>
             <b>{goalName(save.places[goal.p.id].phase)} まで あと{goal.b!.total - goal.b!.done}</b>
             <span>{Array.from({ length: goal.b!.total }, (_, i) => <i key={i} className={i < goal.b!.done ? 'on' : ''} />)}</span>
@@ -124,10 +132,11 @@ function Hud() {
         )}
       </div>
       <nav className="menu">
-        <button className="hot" onClick={() => { play('open'); useGame.getState().go('town'); }}>マイタウン</button>
+        <button className="hot" onClick={() => enterDoor('boat')}>マイタウン</button>
         <button onClick={go('map')}>マップ</button>
         <button onClick={go('items')}>コレクション</button>
-        <button onClick={go('avatar')}>身じたく</button>
+        <button onClick={go('friends')}>フレンド</button>
+        <button onClick={go('profile')}>プロフィール</button>
         <button onClick={go('settings')}>設定</button>
       </nav>
       <p className="keys">矢印キーか WASD で歩く・地面をクリックでも移動</p>

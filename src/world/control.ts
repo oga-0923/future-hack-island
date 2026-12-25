@@ -9,6 +9,9 @@ export const control = {
   view: new Vector3(0, 0, 0),
   /** 町の写真をとって、絵に描きこむ */
   shot: null as ((g: CanvasRenderingContext2D, w: number, h: number) => void) | null,
+  /** 家の扉の開き（0〜1）と、向かう先 */
+  door: 0,
+  doorTo: 0,
   ry: Math.PI,
   target: null as Vector3 | null,
   onArrive: null as (() => void) | null,

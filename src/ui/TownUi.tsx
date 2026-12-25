@@ -7,15 +7,19 @@ import { control } from '../world/control';
 import { picture } from '../world/model';
 import { Page } from './Pages';
 import { pay } from './pay';
+import { travel } from './Scene';
 import { play } from './sound';
 
 export const DOORS: Record<Door, string> = { boat: '舟でマイタウンへ', back: '舟で島へ戻る', shop: 'ショップを見る', swap: '交換所を見る', home: '家に入る', exit: '外に出る' };
 export function enterDoor(d: Door): void {
   const g = useGame.getState();
-  play(d === 'shop' || d === 'swap' ? 'tap' : 'open');
-  if (d === 'shop' || d === 'swap') g.open({ kind: d });
-  else if (d === 'back' && g.guest) g.leave();
-  else g.go(d === 'back' ? 'island' : d === 'home' ? 'home' : 'town');
+  if (g.shift) return;
+  const mine = g.save.town.name || 'マイタウン';
+  if (d === 'shop' || d === 'swap') { play('tap'); g.open({ kind: d }); }
+  else if (d === 'back' && g.guest) travel('boat', g.leave, { title: mine, sub: 'おかえり' });
+  else if (d === 'back') travel('boat', () => g.go('island'), { title: '島', sub: 'FUTURE HACK ISLAND' });
+  else if (d === 'boat') travel('boat', () => g.go('town'), { title: mine });
+  else travel('door', () => g.go(d === 'home' ? 'home' : 'town'), { title: d === 'exit' ? '' : g.guest ? '友達の家' : '自分の家' });
 }
 
 /** 品物の絵。身につけるものは、名前だけで見せる */
@@ -26,7 +30,7 @@ function Pic({ id, c }: { id: string; c?: string }) {
 }
 
 export function TownHud() {
-  const { save, where, open, go, town } = useGame();
+  const { save, where, open, town } = useGame();
   const [name, setName] = useState('');
   const edit = () => { play('tap'); useGame.setState({ sel: null }); open({ kind: 'edit' }); };
   return (
@@ -35,9 +39,9 @@ export function TownHud() {
       <nav className="menu">
         <button className="hot" onClick={edit}>{where === 'town' ? '町をつくる' : '模様替え'}</button>
         <button onClick={() => enterDoor(where === 'town' ? 'home' : 'exit')}>{where === 'town' ? '家に入る' : '外に出る'}</button>
-        {where === 'town' && <button onClick={() => { play('tap'); open({ kind: 'friends' }); }}>友達の町</button>}
-        <button onClick={() => { play('tap'); open({ kind: 'avatar' }); }}>身じたく</button>
-        <button onClick={() => { play('open'); go('island'); }}>島へ戻る</button>
+        {where === 'town' && <button onClick={() => { play('tap'); open({ kind: 'friends' }); }}>フレンド</button>}
+        <button onClick={() => { play('tap'); open({ kind: 'profile' }); }}>プロフィール</button>
+        <button onClick={() => enterDoor('back')}>島へ戻る</button>
       </nav>
       {!save.town.seen && where === 'town' && (
         <form className="welcome" onSubmit={(e) => { e.preventDefault(); town((t) => ({ ...t, name: name.trim(), seen: true })); edit(); }}>

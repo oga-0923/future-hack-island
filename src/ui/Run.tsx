@@ -10,6 +10,7 @@ import { useGame, type Panel, type Win } from '../store';
 import { AREA } from '../world/layout';
 import { Confetti } from './Confetti';
 import { Chest } from './Chest';
+import { travel } from './Scene';
 import { play } from './sound';
 
 type RunPanel = Extract<Panel, { kind: 'run' }>;
@@ -48,7 +49,7 @@ export function Run({ run }: { run: RunPanel }) {
   return (
     <div className="run" style={{ '--c': run.step ? p.color : '#7df0ff' } as React.CSSProperties}>
       <header className="run-top">
-        <button className="ghost" onClick={() => open(null)}>離れる</button>
+        <button className="ghost" onClick={() => travel('warp', () => open(null))}>離れる</button>
         <p>{set ? set.code : run.step ? '戻ってきたロック' : '残響'}</p>
         <span className={`combo ${combo >= 2 ? 'on' : ''}`} key={combo} aria-live="polite">{combo >= 2 ? `${combo} CHAIN` : ''}</span>
       </header>
@@ -156,8 +157,8 @@ function Near({ run, open: n, total }: { run: RunPanel; open: number; total: num
         <h2>{rest === 1 ? 'あと、ひとつ！' : rest <= 3 ? `あと${rest}つで、開く。` : '仕掛けの形が、見えてきた。'}</h2>
         <p>{total}つ全部を1回で開けると、扉が動く。閉じていたロックは、次もかならず現れる。ほかは、入れかわるかもしれない。</p>
         <div className="row">
-          <button className="main" autoFocus onClick={() => (run.step ? startRun(run.place) : open({ ...run, seed: run.seed + 7919 }))}>もう一度いく</button>
-          <button className="ghost" onClick={() => open(null)}>いったん離れる</button>
+          <button className="main" autoFocus onClick={() => travel('lock', () => (run.step ? startRun(run.place) : open({ ...run, seed: run.seed + 7919 })))}>もう一度いく</button>
+          <button className="ghost" onClick={() => travel('warp', () => open(null))}>いったん離れる</button>
         </div>
       </div>
     </div>
@@ -273,7 +274,7 @@ export function PhaseUp({ panel }: { panel: Extract<Panel, { kind: 'phaseup' }> 
       {step === 2 && (
         <div className="phase-note">
           <p>{p.upgrades[to - 2]}</p>
-          <button className="main big" autoFocus onClick={() => open(null)}>島に戻る</button>
+          <button className="main big" autoFocus onClick={() => travel('warp', () => open(null))}>島に戻る</button>
         </div>
       )}
     </div>

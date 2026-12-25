@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "licenses": "node scripts/licenses.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
@@ -16,7 +17,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
-    "zod": "^4.6.7",
     "zustand": "^5.1.1"
   },
   "devDependencies": {

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ITEMS, PRICE, RARITY } from '../content/items';
 import { PLACES } from '../content/places';
 import { phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type Look } from '../store';
 import { EXTRAS, HAIR_COLORS, HAIRS, PANTS, SHIRTS, SKINS } from '../content/looks';
+import { download, unpack } from './backup';
+import { travel } from './Scene';
 import { play } from './sound';
 
 export function Title() {
@@ -13,8 +15,9 @@ export function Title() {
       <div>
         <h1>FUTURE<br />HACK<br />ISLAND</h1>
         <p className="sub">眠っている島を、起こせ。</p>
-        <button className="main big" autoFocus onClick={() => { play('restore'); open(save.started ? null : { kind: 'avatar' }); }}>{save.started ? '続きから' : 'はじめる'}</button>
-        <p className="fine">開発中の版です。記録は、この端末の中だけに残ります。</p>
+        <button className="main big" autoFocus onClick={() => { play('restore'); void navigator.storage?.persist?.().catch(() => false); travel('warp', () => open(save.started ? null : { kind: 'avatar' }), { title: save.started ? 'おかえり' : '' }); }}>{save.started ? '続きから' : 'はじめる'}</button>
+        <p className="fine">ベータ版。無料。記録は、この端末の中だけに残ります。</p>
+        <p className="links"><button onClick={() => open({ kind: 'policy' })}>利用のきまりとプライバシー</button><button onClick={() => open({ kind: 'about' })}>大人の方へ</button></p>
       </div>
     </div>
   );
@@ -63,7 +66,7 @@ export function Avatar() {
 /** 島の全体図。3Dの島そのものを上から見せ、行った場所だけ名前が分かる */
 export function MapView() {
   const { save, open } = useGame();
-  const go = (warp: (typeof PLACES)[number]['id'] | 'guide') => { play('tap'); useGame.setState({ warp }); open(null); };
+  const go = (warp: (typeof PLACES)[number]['id'] | 'guide') => travel('warp', () => { useGame.setState({ warp }); open(null); });
   const hidden = PLACES.filter((p) => !save.found[p.id]).length;
   return (
     <>
@@ -116,19 +119,57 @@ export function Settings() {
       <label className="switch"><input type="checkbox" checked={save.settings.quality === 'high'} onChange={(e) => set({ quality: e.target.checked ? 'high' : 'low' })} />きれいな影（動きが重いときは切る）</label>
       {sw('calm', '演出をひかえめに（光や紙ふぶきを減らす）')}
       {sw('restNotice', '25分ごとと22時以降に、休むきっかけを知らせる')}
-      <button onClick={() => open({ kind: 'about' })}>大人の方へ</button>
-      <h3>記録</h3>
-      <p>記録はこのブラウザの中だけにあり、どこにも送っていません。</p>
+      <Backup />
+      <section className="box"><h3>ホーム画面に置く</h3><p>アプリのように全画面で遊べる。<b>iPhone・iPad</b>：Safari の共有ボタン →「ホーム画面に追加」。<b>Android</b>：Chrome のメニュー →「ホーム画面に追加」。</p><p className="fine">iPhone・iPad では、ホーム画面から開くと記録が別になります。先に「ファイルに保存」をして、ホーム画面のほうで読みこんでください。</p></section>
+      <div className="row"><button onClick={() => open({ kind: 'policy' })}>利用のきまりとプライバシー</button><button onClick={() => open({ kind: 'about' })}>大人の方へ</button></div>
+      <h3>記録を消す</h3>
+      <p>フレンドと町もふくめて、すべて消えます。元には戻せません。</p>
       {sure ? <div className="row"><button className="danger" onClick={reset}>すべて消して最初から</button><button className="ghost" onClick={() => setSure(false)}>やめる</button></div> : <button onClick={() => setSure(true)}>記録を消す</button>}
     </Page>
   );
 }
 
+/** 記録をファイルに書き出す・読みもどす */
+function Backup() {
+  const { save, patch } = useGame();
+  const [got, setGot] = useState<typeof save | null>(null), [note, setNote] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    const s = f.size < 5_000_000 ? unpack(await f.text()) : null;
+    setGot(s);
+    setNote(s ? '' : 'このゲームの記録ファイルではないか、こわれている。');
+    play(s ? 'tap' : 'ng');
+  };
+  return (
+    <section className="box">
+      <h3>記録の引きつぎ</h3>
+      <p>記録はこのブラウザの中だけにあり、機種を変えたり、ブラウザの履歴を消したり、長く開かなかったりすると、消えることがあります。ときどきファイルに保存しておくと、元に戻せます。</p>
+      <div className="row">
+        <button className="main" onClick={() => { download(save); play('coin'); patch(() => ({ kept: Date.now() })); setNote('保存した。なくさない場所に置こう。'); }}>ファイルに保存</button>
+        <button onClick={() => file.current?.click()}>ファイルから読みこむ</button>
+        <input ref={file} type="file" accept=".json,application/json" hidden aria-label="記録ファイル" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
+      </div>
+      {save.kept > 0 && <p className="fine">最後に保存した日：{new Date(save.kept).toLocaleDateString('ja-JP')}</p>}
+      <p role="status">{note}</p>
+      {got && (
+        <>
+          <p>読みこむ記録：<b>クリア {got.clears}・{got.bits}ビット・戦利品 {got.items.length}・フレンド {got.friends.length}</b><br />今の記録（クリア {save.clears}・{save.bits}ビット・戦利品 {save.items.length}・フレンド {save.friends.length}）は、置きかわって消えます。</p>
+          <div className="row"><button className="danger" onClick={() => { patch(() => got); play('restore'); setGot(null); setNote('読みこんだ。続きから遊べる。'); }}>置きかえる</button><button className="ghost" onClick={() => setGot(null)}>やめる</button></div>
+        </>
+      )}
+      <p className="fine">ファイルには、呼び名、進み方、フレンドの町が入ります。人には渡さないでください。</p>
+    </section>
+  );
+}
+
 export function Page({ title, back = '島に戻る', children }: { title: string; back?: string; children: React.ReactNode }) {
-  const open = useGame((s) => s.open);
+  const fresh = useGame((s) => !s.save.started), show = useGame((s) => s.open);
+  // まだ始めていない人は、タイトルへ戻す
+  const open = (p: null) => show(fresh ? { kind: 'title' } : p);
   return (
     <div className="full" role="dialog" aria-label={title}>
-      <header className="bar"><span>{title}</span><button className="ghost" autoFocus onClick={() => open(null)}>{back}</button></header>
+      <header className="bar"><span>{title}</span><button className="ghost" autoFocus onClick={() => open(null)}>{fresh ? 'タイトルに戻る' : back}</button></header>
       <div className="page">{children}</div>
     </div>
   );

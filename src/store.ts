@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 import { draw, item, PRICE, type Item } from './content/items';
+import { HELLOS } from './content/profile';
 import type { Phase } from './content/types';
 import { dueList, update } from './engine/review';
 import { advance, exists, next, pick, type Next } from './engine/run';
 import { away, canBuy, move, priceOf, put, swap, turn, type Town } from './engine/town';
 import { clean, decode, type Guest } from './engine/code';
+import { caller, keyFor, meet, type Friend } from './engine/social';
 import type { Where } from './content/goods';
 import { control } from './world/control';
-import { emptySave, readSave, type PlaceId, type Save } from './save';
+import { emptySave, readSave, type Look, type PlaceId, type Save } from './save';
 
 export type { Look, PlaceId, Save } from './save';
 
@@ -26,7 +28,7 @@ export type Panel =
   | { kind: 'run'; place: PlaceId; ids: string[]; step: Next | null; seed: number }
   /** 町や家の中をつくる / 建物のデザイン / ショップ / 交換所 */
   | { kind: 'edit' } | { kind: 'design'; u: number } | { kind: 'shop' } | { kind: 'swap' }
-  | { kind: 'friends' }
+  | { kind: 'friends'; tab?: 'list' | 'groups' | 'add' | 'show' } | { kind: 'profile' } | { kind: 'policy' }
   | { kind: 'phaseup'; place: PlaceId; from: Phase; to: Phase };
 
 /** 装置のいまの状態。3Dと操作パネルの両方が見る */
@@ -54,7 +56,11 @@ export interface Fx {
 /** 近くにあって、ボタンで使える場所 */
 export type Door = 'boat' | 'back' | 'shop' | 'swap' | 'home' | 'exit';
 export type Stage = 'island' | Where;
+/** 画面が変わるときの幕。out で閉じ、in で開く */
+export type Curtain = 'door' | 'boat' | 'warp' | 'lock';
+export interface Shift { kind: Curtain; step: 'out' | 'in'; title: string; sub: string; look: Look | null }
 
+let lastCaller: string | null = null;
 const KEY = 'future-hack-island';
 const load = (): Save => {
   try {
@@ -74,7 +80,14 @@ interface State {
   where: Stage;
   door: Door | null;
   /** 見に来ている友達の町。null なら自分の町 */
-  guest: (Guest & { code: string }) | null;
+  guest: (Guest & { code: string; k: string }) | null;
+  /** 町に遊びに来ているフレンド */
+  visitor: (Friend & { look: Look; hello: string; n: number }) | null;
+  /** グループの町めぐり。keys を順にまわる */
+  tour: { name: string; keys: string[]; i: number } | null;
+  shift: Shift | null;
+  /** 着いたあとに少しだけ残る、場所の名前 */
+  arrive: { n: number; title: string; sub: string } | null;
   /** つくる画面で選んでいるもの */
   sel: number | null;
   /** さした場所に入らなかった */
@@ -98,6 +111,8 @@ interface State {
   go(to: Stage): void;
   /** 合言葉の町へ行く。読めなければ false */
   visit(code: string): boolean;
+  /** フレンドの町として覚える。知っている人なら、町を新しくする */
+  keep(): 'new' | 'updated' | 'same' | 'full' | null;
   leave(): void;
   /** 町を書きかえる。null が返ったら何もしない */
   town(f: (t: Town, s: Save) => Town | null): boolean;
@@ -114,13 +129,18 @@ interface State {
 export const townOf = (s: Pick<State, 'guest' | 'save'>): Town => s.guest?.town ?? s.save.town;
 export const useGame = create<State>((set, get) => ({
   save: load(),
-  panel: { kind: 'title' },
+  // HP の「おうちの方・先生へ」からは、説明のページをすぐ開く
+  panel: { kind: typeof location !== 'undefined' && location.hash === '#about' ? 'about' : 'title' },
   lab: freshLab(),
   near: null,
   warp: null,
   where: 'island',
   door: null,
   guest: null,
+  visitor: null,
+  tour: null,
+  shift: null,
+  arrive: null,
   sel: null,
   tight: false,
   fx: { n: 0, at: [0, 0, 0], power: 0, color: '#fff' },
@@ -185,17 +205,34 @@ export const useGame = create<State>((set, get) => ({
     control.target = control.onArrive = null;
     control.snap = true;
     control.view.set(home.x, 0, home.z + 3);
-    set({ where: to, ...(to === 'island' && { guest: null }), door: null, near: null, sel: null, panel: null, banner: null });
+    // 島から自分の町に着いたとき、覚えたフレンドのだれかの姿が遊びに来ている
+    let visitor = to === 'island' || get().guest ? null : get().visitor;
+    if (to === 'town' && from === 'island' && !get().guest) {
+      const f = caller(get().save.friends, lastCaller, Math.random), g = f && decode(f.code);
+      lastCaller = f?.k ?? null;
+      visitor = f && g ? { ...f, look: g.look, hello: HELLOS[g.me?.hello ?? 0]!, n: Date.now() } : null;
+    }
+    set({ where: to, visitor, ...(to === 'island' && { guest: null, tour: null }), door: null, near: null, sel: null, panel: null, banner: null });
   },
   visit: (text) => {
     const g = decode(text);
     if (!g) return false;
-    set({ guest: { ...g, code: clean(text) }, where: 'island' });
+    const code = clean(text), k = keyFor(g.me?.id, code);
+    set({ guest: { ...g, code, k }, where: 'island' });
+    // 知っている人の新しいカードなら、覚えている町も新しくする
+    if (get().save.friends.some((f) => f.k === k)) get().keep();
     get().go('town');
     return true;
   },
+  keep: () => {
+    const g = get().guest;
+    if (!g) return null;
+    const r = meet(get().save.friends, g.k, g.code, Date.now());
+    if (r.kind !== 'same' && r.kind !== 'full') get().patch(() => ({ friends: r.friends }));
+    return r.kind;
+  },
   leave: () => {
-    set({ guest: null, where: 'island' });
+    set({ guest: null, tour: null, where: 'island' });
     get().go('town');
   },
   town: (f) => {
@@ -237,6 +274,8 @@ export const useGame = create<State>((set, get) => ({
   burst: (at, power, color) => set({ fx: { n: get().fx.n + 1, at, power, color } }),
   reset: () => {
     get().patch(emptySave);
-    set({ panel: { kind: 'title' }, lab: freshLab(), near: null, where: 'island', guest: null, door: null, sel: null });
+    set({ panel: { kind: 'title' }, lab: freshLab(), near: null, where: 'island', guest: null, visitor: null, tour: null, door: null, sel: null });
   },
 }));
+// 自己紹介の番号などを、はじめに1回だけ書きこんでおく
+useGame.getState().patch(() => ({}));

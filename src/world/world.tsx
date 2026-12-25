@@ -243,7 +243,7 @@ function Player() {
       control.snap = true;
       useGame.setState({ warp: null });
     }
-    const [ix, iz] = g.panel ? [0, 0] : control.input();
+    const [ix, iz] = g.panel || g.shift ? [0, 0] : control.input();
     let vx = ix, vz = iz;
     if (vx || vz) control.target = null;
     else if (control.target && !g.panel) {

@@ -6,9 +6,23 @@
     <meta name="theme-color" content="#16243a" />
     <meta name="description" content="眠っている島を、起こせ。仕掛けのロックを開けるたびに、島が育つ3Dアドベンチャー。" />
     <title>FUTURE HACK ISLAND</title>
-    <link rel="icon" href="data:," />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="FUTURE HACK ISLAND（ベータ版）" />
+    <meta property="og:description" content="眠っている島を、起こせ。仕掛けのロックを開けるたびに、島が育つ3Dアドベンチャー。無料・登録なし。" />
+    <meta property="og:url" content="https://oga-0923.github.io/amitoa-website/hack-island/" />
+    <meta property="og:image" content="https://oga-0923.github.io/amitoa-website/hack-island/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HACK ISLAND" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" />
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body>
+    <style>.boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#16243a;color:#fff;font:700 1rem sans-serif;text-align:center;padding:24px}.boot i{width:34px;height:34px;border-radius:9px;background:#ffd84d;animation:boot 1.1s infinite ease-in-out}@keyframes boot{0%{transform:rotate(45deg)}100%{transform:rotate(225deg)}}</style>
+    <div id="root"><div class="boot"><i></i>島へ向かっています……<noscript>このゲームには JavaScript が必要です。</noscript></div></div><script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

@@ -1,8 +1,12 @@
 // 町を合言葉（文字の並び）にする。サーバーは使わず、合言葉そのものに町が入っている。
-// 入れるのは、置いたもの・建物の形と色・壁と床・主人公の姿だけ。呼び名、町の名前、進み方、ビットは入れない。
+// 入れるのは、置いたもの・建物の形と色・壁と床・主人公の姿と、選んで決めた自己紹介（旗印、称号、あいさつ、宝物）。
+// 自由に書いた言葉（呼び名、町の名前）、進み方、ビットは入れない。
 import { DECOS, FLOORING, good, isHouse, ROOFS, SHAPES, TOPS, WALLPAPER, WALLS, type Design, type Where } from '../content/goods';
 import { EXTRAS, HAIR_COLORS, HAIRS, PANTS, SHIRTS, SKINS } from '../content/looks';
+import { ITEMS } from '../content/items';
+import { COLORS, EMBLEMS, HELLOS, TITLES } from '../content/profile';
 import type { Look, Save } from '../save';
+import { ID_BITS, type Me } from './social';
 import { AREA_OF, fits, freshTown, LIMIT, tintOf, type Put, type Town } from './town';
 
 /** 番号の表。前に作った合言葉が読めなくなるので、並べかえず、足すときは後ろに足す */
@@ -22,11 +26,13 @@ const FORM = /FHI1\.([\w-]{8,1200})/;
 const BITS: Record<Where, [number, number]> = { town: [6, 5], home: [5, 5] };
 
 /** 友達に見せる町 */
-export interface Guest { town: Town; look: Look }
+export interface Guest { town: Town; look: Look; me: Me | null }
+/** 自己紹介のうしろに足すところ。番号 → 表の長さ、ビット数 */
+const CARD: [Exclude<keyof Me, 'id' | 'fav'>, number, number][] = [['emblem', EMBLEMS.length, 4], ['color', COLORS.length, 3], ['title', TITLES.length, 5], ['hello', HELLOS.length, 4]];
 
 /** 写しまちがいを見つけるための数 */
 const check = (b: readonly number[]): number => b.reduce((h, v) => ((h ^ v) * 31 + 7) % 4093, 17);
-export function encode(t: Town, look: Look, s: Pick<Save, 'items' | 'places'>): string {
+export function encode(t: Town, look: Look, s: Pick<Save, 'items' | 'places'>, me?: Me): string {
   const b: number[] = [];
   const w = (v: number, n: number) => { for (let i = n - 1; i >= 0; i--) b.push((v >> i) & 1); };
   const at = (list: readonly unknown[], v: unknown) => Math.max(0, list.indexOf(v));
@@ -45,6 +51,11 @@ export function encode(t: Town, look: Look, s: Pick<Save, 'items' | 'places'>): 
       w(p.id.startsWith('trophy-') ? Number(tintOf(p, s)) - 1 : p.c, 3);
       if (isHouse(p.id)) for (const [q, list, n] of DESIGN) w(at(list, p.d?.[q]), n);
     }
+  }
+  if (me) {
+    w(me.id, ID_BITS);
+    for (const [k, , n] of CARD) w(me[k], n);
+    w(ITEMS.findIndex((x) => x.id === me.fav) + 1, 6);
   }
   while (b.length % 6) b.push(0);
   const six: number[] = [];
@@ -94,5 +105,12 @@ function open(m: RegExpExecArray | null): Guest | null {
       t = { ...t, n: u, [k]: [...t[k], p] };
     }
   }
-  return bad || t.town.filter((p) => p.id === 'home').length !== 1 ? null : { town: t, look };
+  // 前に作った合言葉には、自己紹介がない（残りは6ビットより短い）
+  let me: Me | null = null;
+  if (!bad && six.length * 6 - i >= 6) {
+    const id = r(ID_BITS), v = CARD.map(([k, len, n]) => { const x = r(n); if (x >= len) bad = true; return [k, x]; }), f = r(6);
+    if (f > ITEMS.length) bad = true;
+    me = { ...(Object.fromEntries(v) as Omit<Me, 'id' | 'fav'>), id, fav: ITEMS[f - 1]?.id ?? '' };
+  }
+  return bad || t.town.filter((p) => p.id === 'home').length !== 1 ? null : { town: t, look, me };
 }

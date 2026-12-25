@@ -39,7 +39,7 @@ function noise(at: number, len: number, vol: number, freq: number): void {
   s.start(c.currentTime + at);
 }
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-export type Sfx = 'tap' | 'ng' | 'restore' | 'clear' | 'charge' | 'open' | 'legend' | 'phaseup' | 'coin';
+export type Sfx = 'tap' | 'ng' | 'restore' | 'clear' | 'charge' | 'open' | 'legend' | 'phaseup' | 'coin' | 'door' | 'wave' | 'warp' | 'lock' | 'bell';
 export function play(kind: Sfx | { combo: number }): void {
   if (!useGame.getState().save.settings.sound) return;
   try {
@@ -51,6 +51,11 @@ export function play(kind: Sfx | { combo: number }): void {
       if (kind.combo >= 5) noise(0, 0.32, 0.1, 5200);
     } else if (kind === 'tap') note(hz(17), 0, 0.06, 0.04);
     else if (kind === 'coin') note(hz(24), 0, 0.12, 0.05, 'square', hz(29));
+    else if (kind === 'door') { [0, 0.11].forEach((t) => note(170, t, 0.08, 0.16, 'sine', 90)); noise(0.24, 0.4, 0.05, 900); [12, 16, 19].forEach((s, i) => note(hz(s), 0.4 + i * 0.07, 0.5, 0.05)); }
+    else if (kind === 'wave') { noise(0, 1.1, 0.16, 700); noise(0.5, 1.2, 0.1, 1500); [0, 7, 12].forEach((s, i) => note(hz(s), 0.15 + i * 0.16, 0.7, 0.05, 'sine')); }
+    else if (kind === 'warp') { note(hz(0), 0, 0.42, 0.06, 'sine', hz(24)); noise(0, 0.4, 0.05, 2600); }
+    else if (kind === 'lock') { noise(0, 0.16, 0.2, 500); note(120, 0.02, 0.24, 0.2, 'sine', 50); [0, 7].forEach((s, i) => note(hz(s), 0.24 + i * 0.09, 0.3, 0.06, 'square')); }
+    else if (kind === 'bell') [19, 16, 12, 16, 19, 24].forEach((s, i) => note(hz(s), i * 0.12, 0.8, 0.07, 'sine'));
     else if (kind === 'ng') note(hz(-8), 0, 0.3, 0.09, 'sine', hz(-14));
     else if (kind === 'restore') [0, 5, 9, 12, 17].forEach((s, i) => note(hz(s), i * 0.11, 0.7, 0.08));
     else if (kind === 'charge') { note(90, 0, 1.7, 0.1, 'sawtooth', 760); noise(0.1, 1.6, 0.06, 900); }

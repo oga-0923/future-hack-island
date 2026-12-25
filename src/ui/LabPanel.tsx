@@ -4,6 +4,7 @@ import { ARGUMENT, argumentOk, current, demand, ENGLISH, LINEAR, linearOk, MARKE
 import { shuffle } from '../engine/judge';
 import { freshLab, useGame, type LabState, type PlaceId } from '../store';
 import { AREA } from '../world/layout';
+import { travel } from './Scene';
 import { play } from './sound';
 
 const sign = (n: number) => String(n).replace('-', '−');
@@ -96,7 +97,7 @@ export function LabPanel({ id }: { id: PlaceId }) {
       <header>
         <span className="tag">{s.name}</span>
         <span className="dots" aria-label={`${i + 1}段階目、全${ROUNDS}段階`}>{Array.from({ length: ROUNDS }, (_, k) => <i key={k} className={k < i ? 'done' : k === i ? 'now' : ''} />)}</span>
-        <button className="ghost" onClick={() => open(null)}>島に戻る</button>
+        <button className="ghost" onClick={() => travel('warp', () => open(null))}>島に戻る</button>
       </header>
       <p className="say">{say}</p>
       <div className="controls" inert={locked}>

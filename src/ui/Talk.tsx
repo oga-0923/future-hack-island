@@ -3,6 +3,7 @@ import { GUIDE, place, PLACES } from '../content/places';
 import { goalName, LAST, next, phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type PlaceId } from '../store';
 import { Gauge } from './Run';
+import { travel } from './Scene';
 import { play } from './sound';
 
 const WELCOME = [
@@ -51,10 +52,10 @@ export function Talk({ who, fresh }: { who: PlaceId | 'guide'; fresh?: boolean }
       <div className="row">
         {!last && <button className="main" autoFocus onClick={() => { play('tap'); setI(i + 1); }}>次へ</button>}
         {last && guide && <button className="main" autoFocus onClick={leave}>{first ? '島を歩く' : 'また来る'}</button>}
-        {last && p && !on && <button className="main" autoFocus onClick={() => { seen(); startLab(p.id); }}>動かしてみる</button>}
-        {last && p && n && n.kind !== 'fog' && <button className="main go" autoFocus onClick={() => { seen(); play('tap'); startRun(p.id); }}>{n.kind === 'set' ? `「${n.set.code}」を開ける` : `${n.ids.length}つのロックに挑む`}</button>}
+        {last && p && !on && <button className="main" autoFocus onClick={() => { seen(); travel('warp', () => startLab(p.id)); }}>動かしてみる</button>}
+        {last && p && n && n.kind !== 'fog' && <button className="main go" autoFocus onClick={() => { seen(); travel('lock', () => startRun(p.id)); }}>{n.kind === 'set' ? `「${n.set.code}」を開ける` : `${n.ids.length}つのロックに挑む`}</button>}
         {last && p && <button className="ghost" onClick={leave}>またあとで</button>}
-        {last && p && on && !fresh && <button className="ghost" onClick={() => { seen(); startLab(p.id); }}>装置で遊ぶ</button>}
+        {last && p && on && !fresh && <button className="ghost" onClick={() => { seen(); travel('warp', () => startLab(p.id)); }}>装置で遊ぶ</button>}
       </div>
     </section>
   );

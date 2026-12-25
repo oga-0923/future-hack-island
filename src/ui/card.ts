@@ -1,10 +1,12 @@
 // 町のカード（町の写真とQRコードを1枚にした画像）を作る・読む
 import jsQR from 'jsqr';
 import qrcode from 'qrcode-generator';
+import { COLORS, EMBLEMS, TITLES } from '../content/profile';
+import type { Me } from '../engine/social';
 import { control } from '../world/control';
 
 const FONT = '"Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif';
-export function card(code: string): string {
+export function card(code: string, me: Me): string {
   const c = document.createElement('canvas'), g = c.getContext('2d')!;
   c.width = 900;
   c.height = 1170;
@@ -25,7 +27,23 @@ export function card(code: string): string {
   ['この町に、', '遊びに来て。'].forEach((t, i) => g.fillText(t, 606, 680 + i * 58));
   g.fillStyle = '#ffffff';
   g.font = `700 25px ${FONT}`;
-  ['「友達の町」で', 'この画像を', '読みこむと、', '町に入れる。'].forEach((t, i) => g.fillText(t, 608, 810 + i * 40));
+  ['「フレンド」の', '「追加」で画像を', '読みこむと、', '町に入れる。'].forEach((t, i) => g.fillText(t, 608, 810 + i * 40));
+  // 旗印と称号
+  g.fillStyle = COLORS[me.color]!;
+  g.beginPath();
+  g.roundRect(608, 950, 44, 44, 13);
+  g.fill();
+  g.save();
+  g.translate(615, 957);
+  g.scale(1.25, 1.25);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 2.2;
+  g.lineJoin = g.lineCap = 'round';
+  g.stroke(new Path2D(EMBLEMS[me.emblem]!.d));
+  g.restore();
+  g.fillStyle = '#ffffff';
+  g.font = `900 21px ${FONT}`;
+  g.fillText(TITLES[me.title]!.name, 662, 980, 222);
   g.fillStyle = '#b9c6d8';
   g.font = `900 25px ${FONT}`;
   ['FUTURE', 'HACK ISLAND'].forEach((t, i) => g.fillText(t, 608, 1080 + i * 32));

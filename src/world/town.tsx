@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { FLOORING, good, houseParts, isWear, WALLPAPER, type Part, type Where } from '../content/goods';
 import { AREA_OF, find, LAND, sizeOf, STALLS, tintOf, walk, type Put } from '../engine/town';
+import { HELLOS } from '../content/profile';
 import type { Look } from '../save';
 import { townOf, useGame, type Door } from '../store';
 import { play } from '../ui/sound';
@@ -153,10 +154,55 @@ function Stall({ id }: { id: 'shop' | 'swap' }) {
   );
 }
 
+/** 出入りのときだけ動く、自分の家の扉。形は houseParts の扉に重ねる */
+function HomeDoor({ home }: { home: Put }) {
+  const all = useRef<THREE.Group>(null), hinge = useRef<THREE.Group>(null);
+  const s = home.d!.shape, f = s === 'hex' ? 1.35 * Math.cos(Math.PI / 6) : s === 'round' ? 1.35 : s === 'step' ? 1.3 : 1.25;
+  useFrame((_, dt) => {
+    control.door += (control.doorTo - control.door) * Math.min(1, dt * 7);
+    if (control.door < 0.004) control.door = control.doorTo;
+    all.current!.visible = control.door > 0;
+    hinge.current!.rotation.y = -1.9 * control.door;
+  });
+  return (
+    <group position={[home.x, 0, home.z]} rotation-y={(home.r * Math.PI) / 2}>
+      <group ref={all} visible={false}>
+        <mesh position={[0, 0.74, f + 0.076]}><planeGeometry args={[0.7, 1.2]} /><meshBasicMaterial color="#ffe9a8" /></mesh>
+        <mesh position={[0, 0.235, f + 0.95]} rotation-x={-Math.PI / 2}><planeGeometry args={[0.9, 1.1]} /><meshBasicMaterial color="#ffe9a8" transparent opacity={0.4} depthWrite={false} /></mesh>
+        <group ref={hinge} position={[-0.35, 0.74, f + 0.1]}><Box c={home.d!.door} size={[0.7, 1.2, 0.06]} at={[0.35, 0, 0]} /><Ball c="#ffc93c" r={0.05} at={[0.58, 0, 0.06]} /></group>
+      </group>
+    </group>
+  );
+}
+/** 遊びに来たフレンドの姿。舟をおりて、家の近くまで歩いてくる */
+function Visitor({ home }: { home: Put }) {
+  const v = useGame((s) => s.visitor)!, show = useGame((s) => !s.panel);
+  const ref = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), walking = useRef(true), at = useRef({ x: 1.2, z: 11, t: 0, goal: null as [number, number] | null });
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05), a = at.current, r = (home.r * Math.PI) / 2, town = townOf(useGame.getState());
+    a.t += dt;
+    a.goal ??= [home.x + Math.sin(r) * 3.4 - Math.cos(r) * 1.7, home.z + Math.cos(r) * 3.4 + Math.sin(r) * 1.7];
+    const dx = a.goal[0] - a.x, dz = a.goal[1] - a.z, d = Math.hypot(dx, dz);
+    // 物にさえぎられて着けないときは、その場で立ち止まる
+    walking.current = d > 0.3 && a.t < 9;
+    let want = Math.atan2(control.pos.x - a.x, control.pos.z - a.z);
+    if (walking.current) {
+      const [x, z] = walk(town, 'town', a.x + (dx / d) * 2.6 * dt, a.z + (dz / d) * 2.6 * dt);
+      [a.x, a.z, want] = [x, z, Math.atan2(dx, dz)];
+    }
+    const y = turn.current!.rotation;
+    y.y += (((want - y.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 7);
+    // 着いたら、うれしくて2回はねる
+    const k = a.t - 0.2;
+    ref.current!.position.set(a.x, !walking.current && k < 11 ? Math.abs(Math.sin(k * 6)) * 0.22 : 0, a.z);
+  });
+  return <group ref={ref} visible={show}><group ref={turn}><Person look={v.look} walking={walking} /></group><Label text={v.memo || 'フレンド'} at={[0, 2.35, 0]} h={0.42} bg="#16936e" /></group>;
+}
+
 export function Town() {
   const geo = useMemo(() => ({ grass: land(0, 0.7), sand: land(1.9, 0.5), foam: land(2.5, 0.01) }), []);
   const name = useGame((s) => (s.guest ? '友達の町' : s.save.town.name)), home = useGame((s) => townOf(s).town.find((p) => p.id === 'home')!);
-  const guest = useGame((s) => s.guest);
+  const guest = useGame((s) => s.guest), visitor = useGame((s) => s.visitor);
   const show = useGame((s) => !s.panel || s.panel.kind === 'edit');
   return (
     <group>
@@ -178,20 +224,26 @@ export function Town() {
       </group>
       <Grid w="town" />
       <Things w="town" />
-      {guest && <Owner look={guest.look} home={home} />}
+      {guest && <Owner look={guest.look} home={home} hello={guest.me ? HELLOS[guest.me.hello]! : 'ようこそ！'} />}
+      {visitor && <Visitor key={visitor.n} home={home} />}
+      <HomeDoor home={home} />
       {show && <Label text={guest ? '友達の家' : '自分の家'} at={[home.x, 0.5 + home.d!.floors * 1.7 + 2.5, home.z]} h={0.42} bg="#16243acc" />}
     </group>
   );
 }
 /** 友達の町の持ち主。家の前で迎える */
-function Owner({ look, home }: { look: Look; home: Put }) {
+function Owner({ look, home, hello }: { look: Look; home: Put; hello: string }) {
   const a = (home.r * Math.PI) / 2, ref = useRef<THREE.Group>(null);
   const [x, z] = useMemo(() => walk(townOf(useGame.getState()), 'town', home.x + Math.sin(a) * 2.6 + Math.cos(a) * 1.3, home.z + Math.cos(a) * 2.6 - Math.sin(a) * 1.3), [home, a]);
+  const age = useRef(0);
   useFrame((_, dt) => {
+    // 着いてすぐは、はねて喜ぶ
+    age.current += dt;
+    ref.current!.position.y = age.current < 3.2 ? Math.abs(Math.sin(age.current * 6)) * 0.26 : 0;
     const want = Math.atan2(control.pos.x - x, control.pos.z - z), r = ref.current!.rotation;
     r.y += (((want - r.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5);
   });
-  return <group position={[x, 0, z]}><group ref={ref}><Person look={look} /></group><Label text="ようこそ！" at={[0, 2.35, 0]} h={0.42} bg="#16243acc" /></group>;
+  return <group position={[x, 0, z]}><group ref={ref}><Person look={look} /></group><Label text={hello} at={[0, 2.35, 0]} h={0.42} bg="#16243acc" /></group>;
 }
 /** 町ぜんたいの写真。カードにのせるので、町の名前の看板は写さない */
 export function Shot() {
@@ -261,7 +313,7 @@ export function useTownDoor(): () => void {
 const V = 2 * Math.tan((18 * Math.PI) / 180);
 /** 町と家の中のカメラ */
 export function townCamera(p: THREE.Vector3, t: THREE.Vector3, A: number, height: number): void {
-  const { where, panel, save } = useGame.getState(), tall = A < 0.95;
+  const { where, panel, save, shift } = useGame.getState(), tall = A < 0.95;
   if (panel?.kind === 'design') {
     // パネルは、横長なら右、縦長なら下に出る
     const q = find(save.town, 'town', panel.u);
@@ -290,6 +342,12 @@ export function townCamera(p: THREE.Vector3, t: THREE.Vector3, A: number, height
   const k = tall ? 1.2 : 1;
   t.set(control.pos.x, 1, control.pos.z - 2.6);
   p.set(control.pos.x, 1 + 5.8 * k, control.pos.z + 9 * k);
+  // 家に入るときは、扉へ寄る
+  if (shift?.kind === 'door' && shift.step === 'out' && control.doorTo) {
+    const h = townOf(useGame.getState()).town.find((q) => q.id === 'home')!;
+    t.set(h.x, 1, h.z);
+    p.set(h.x, 2.6, h.z + 5.4 * k);
+  }
 }
 /** 町をつくる間、なぞって見る場所をずらす */
 export function Pan() {

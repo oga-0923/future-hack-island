@@ -17,6 +17,15 @@
 - マイタウン: `content/goods.ts`（品物と建物の形）、`engine/town.ts`（置く・買う・替える・歩く）、`world/town.tsx` と `world/model.ts`（3D）、`ui/TownUi.tsx`（画面）。品物を足すときは goods.ts に1行足すだけで、3D・絵・ショップに出る（`engine/code.ts` の CODE_IDS の最後にも足す。並べかえると、配られた合言葉が読めなくなる）
 - セットを足すとき: `phase1〜4.ts` に8つ、`more1〜4.ts` に4つ、合わせて12個で1組。挑むときは `pick` が8つ選ぶ（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
+- 画面を切りかえるボタンは、`ui/Scene.tsx` の `travel()` を通す（演出と、二重押しの防止）。CSS の演出は `.k-door` などの名前を使う
+- フレンド・グループ・プロフィール: `engine/social.ts`、`content/profile.ts`、`ui/Friends.tsx`、`ui/Profile.tsx`。合言葉に入れてよいのは、選択式のものだけ
+
+## 公開のしかた
+公開先は AMITOA のHPの下（`https://oga-0923.github.io/amitoa-website/hack-island/`）。HPは push するとすぐ公開される。
+1. `npm run licenses`（部品を変えたとき）→ `npm test` → `npm run build`
+2. `git clone https://github.com/oga-0923/amitoa-website.git` を作業用の場所に作り、`node scripts/homepage.mjs <そのフォルダ>`
+3. 中を確かめ、ユーザーの了解をもらってから commit と push
+
 ## 動かし方
 - Node は `~/.local/node/bin`。`PATH=$HOME/.local/node/bin:$PATH npm run dev / test / build`
 - Claude のプレビューは `~/Downloads` を読めない。スクラッチパッドへビルドして確かめる。開発ビルドだけ `window.__fhi` がある。
