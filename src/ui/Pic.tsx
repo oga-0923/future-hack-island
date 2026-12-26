@@ -12,5 +12,5 @@ export function Pic({ id, c, raw }: { id: string; c?: string; raw?: boolean }) {
 /** 宝箱から出すときの絵。身につけるものは、自分が着けた顔で見せる */
 export function Prize({ id }: { id: string }) {
   const look = useGame((s) => s.save.look);
-  return isWear(id) ? <Face look={{ ...look, extra: id }} size={104} bg="#ffffff" /> : <Pic id={id} />;
+  return isWear(id) ? <Face look={{ ...look, extra: id }} size={116} /> : <Pic id={id} />;
 }

@@ -1,31 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Rarity } from '../content/items';
 import { useGame } from '../store';
+import { chest } from '../world/portrait';
 import { play } from './sound';
 
 /** 奥の部分（光・ふた・内側） */
 const Back = () => (
   <svg className="chest" viewBox="0 0 200 180" aria-hidden>
-    <g className="beam"><path d="M58 92 L8 -30 H192 L142 92 Z" fill="var(--lit)" opacity=".45" /><path d="M76 92 L52 -30 H148 L124 92 Z" fill="#fff" opacity=".6" /></g>
-    <g className="lid">
-      <path d="M22 88 V66 Q22 26 62 26 H138 Q178 26 178 66 V88 Z" fill="#a8642f" />
-      <path d="M22 66 Q22 26 62 26 H138 Q178 26 178 66 Z" fill="#c47c3f" />
-      <path d="M40 34 Q30 48 30 88 H50 Q50 46 60 26 Q48 27 40 34 Z M160 34 Q170 48 170 88 H150 Q150 46 140 26 Q152 27 160 34 Z" fill="#ffc93c" />
-      <path d="M18 78 H182 V92 H18 Z" fill="#ffd84d" />
-    </g>
-    <g className="inside"><path d="M26 92 L36 74 H164 L174 92 Z" fill="#5a3218" /><ellipse cx="100" cy="88" rx="62" ry="13" fill="var(--lit)" /></g>
+    <defs><linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="var(--lit)" stopOpacity=".95" /><stop offset="1" stopColor="var(--lit)" stopOpacity="0" /></linearGradient></defs>
+    <g className="beam">{[-34, -20, -7, 7, 20, 34].map((a, i) => <path key={a} d={`M${100 + a * 0.9} 90L${100 + a * 2.3} ${-22 - (i % 3) * 14}h${11 + (i % 2) * 9}L${106 + a} 90z`} fill="url(#beam)" />)}</g>
+    <image className="lid" href={chest('lid')} width="200" height="180" />
+    <g className="inside"><path d="M26 92 L34 78 H166 L174 92 Z" fill="#2a1d15" /><ellipse cx="100" cy="88" rx="58" ry="8" fill="var(--lit)" opacity=".85" /></g>
   </svg>
 );
 /** 手前の部分。お宝は、奥と手前の間からせり上がる */
-const Front = () => (
-  <svg className="chest front" viewBox="0 0 200 180" aria-hidden>
-    <path d="M22 90 H178 V158 Q178 168 168 168 H32 Q22 168 22 158 Z" fill="#a8642f" />
-    <path d="M22 112 H178 M22 138 H178" stroke="#86491f" strokeWidth="4" />
-    <path d="M30 90 H50 V168 H32 Q30 168 30 160 Z M150 90 H170 V160 Q170 168 168 168 H150 Z" fill="#ffc93c" />
-    <path d="M18 90 H182 V102 H18 Z" fill="#ffd84d" />
-    <g className="clasp"><rect x="82" y="78" width="36" height="42" rx="7" fill="#fff3b8" stroke="#16243a" strokeWidth="5" /><circle cx="100" cy="95" r="6" fill="#16243a" /><path d="M97 97 H103 L105 110 H95 Z" fill="#16243a" /></g>
-  </svg>
-);
+const Front = () => <svg className="chest front" viewBox="0 0 200 180" aria-hidden><image href={chest('base')} width="200" height="180" /><image className="clasp" href={chest('clasp')} width="200" height="180" /></svg>;
 
 /** ふるえる → ふたがゆっくり開く → お宝がせり上がる、の区切り（ミリ秒）。CSS の長さとそろえる */
 const BEAT = { shake: 1100, lid: 1500, rise: 1300 };

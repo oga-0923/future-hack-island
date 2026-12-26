@@ -17,6 +17,8 @@
 - マイタウン: `content/goods.ts`（品物と建物の形）、`engine/town.ts`（置く・買う・替える・歩く）、`world/town.tsx` と `world/model.ts`（3D）、`ui/TownUi.tsx`（画面）。品物を足すときは goods.ts に1行足すだけで、3D・絵・ショップに出る（`engine/code.ts` の CODE_IDS の最後にも足す。並べかえると、配られた合言葉が読めなくなる）
 - セットを足すとき: `phase1〜4.ts` に8つ、`more1〜4.ts` に4つ、合わせて12個で1組。挑むときは `pick` が8つ選ぶ（Phase 2 の並び順は `sets.ts` の ORDER2）。その PHASE が5か所ともそろったら `sets.ts` の `READY` を true にする
 
+- 見た目: 決まりは DESIGN.md「見た目の決まり」。形はすべて `Part[]` のデータで、部品は `content/build.ts`、素材（描いた絵の束）は `world/skin.ts`、組み立ては `world/model.ts`、置くのは `<Build>`（`world/parts.tsx`）。町の品は `content/shapes-town.ts`、家の中は `shapes-home.ts`、建物は `house.ts`、地面と木は `world/ground.tsx`、人は `world/person.tsx`、画面の中の絵は `world/portrait.ts`。`model()` は id で覚えるので、形を直したらページを読みなおす
+- CSS は、置き方が `ui/style.css`、素材（紙・板・真ちゅう）が `ui/finish.css`。`.s1` のような短い名前は、必ず親の名前を付けて書く（別の画面に効いてしまう）
 - 画面を切りかえるボタンは、`ui/Scene.tsx` の `travel()` を通す（演出と、二重押しの防止）。CSS の演出は `.k-door` などの名前を使う
 - 釣り: `engine/fish.ts`（割合と値段。根拠は DESIGN.md「釣りの数値」）、`ui/Fish.tsx`、3D は `world/town.tsx` の Rod。**エサはビットでもお金でも売らない。** 品物を足すと `gold-` の黄金版も自動でできるので、CODE_IDS に両方足す（128個まで）
 - 島と町は1つの世界に並ぶ。町にいるときの座標は、島の座標から TOWN_Z を引いたもの。橋は `world/bridge.tsx` と `world/layout.ts`

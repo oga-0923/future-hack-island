@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dye } from '../content/build';
 import { GUIDE, place, PLACES } from '../content/places';
 import { goalName, phaseName, toPhaseUp } from '../engine/run';
 import { hasBridge, useGame } from '../store';
@@ -96,7 +97,7 @@ export function App() {
           <Joystick />
           <Arrive />
           <Knock />
-          {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': place(banner.id).color } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
+          {banner && <p key={banner.n} className="banner" role="status" style={{ '--c': dye(place(banner.id).color) } as React.CSSProperties}>{place(banner.id).name}{save.booted[banner.id] && <small>{phaseName(save.places[banner.id].phase)}</small>}</p>}
           {near && <button className="talk-btn" onClick={() => { play('tap'); open({ kind: 'talk', who: near }); }}>{near === 'guide' ? GUIDE.name : place(near).resident.name}と話す<kbd>E</kbd></button>}
           {!near && door && <button className="talk-btn" onClick={() => enterDoor(door)}>{door === 'back' && guest ? '舟で自分の町へ' : DOORS[door]}<kbd>E</kbd></button>}
         </>
@@ -136,7 +137,7 @@ function Hud() {
       <div className="status">
         <p className="wallet"><i />{save.bits}<span className="sr">ビット</span></p>
         {goal && (
-          <button className="goal-chip" style={{ '--c': goal.p.color } as React.CSSProperties} onClick={() => travel('warp', () => useGame.setState({ warp: goal.p.id }))}>
+          <button className="goal-chip" style={{ '--c': dye(goal.p.color) } as React.CSSProperties} onClick={() => travel('warp', () => useGame.setState({ warp: goal.p.id }))}>
             <small>{goal.p.name}</small>
             <b>{goalName(save.places[goal.p.id].phase)} まで あと{goal.b!.total - goal.b!.done}</b>
             <span>{Array.from({ length: goal.b!.total }, (_, i) => <i key={i} className={i < goal.b!.done ? 'on' : ''} />)}</span>

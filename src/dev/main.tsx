@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import '../ui/style.css';
+import '../ui/finish.css';
 import './dev.css';
 import { Game } from './Game';
 import { Desk } from './Desk';

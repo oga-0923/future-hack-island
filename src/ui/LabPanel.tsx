@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dye } from '../content/build';
 import { place } from '../content/places';
 import { ARGUMENT, argumentOk, current, demand, ENGLISH, LINEAR, linearOk, MARKET, marketOk, OHM, ohmOk, OHMS, ROUNDS, supply, VOLTS } from '../engine/labs';
 import { shuffle } from '../engine/judge';
@@ -93,7 +94,7 @@ export function LabPanel({ id }: { id: PlaceId }) {
   const say = { math: LINEAR, science: OHM, social: MARKET, japanese: ARGUMENT, english: ENGLISH }[id][i]!.say;
   const locked = msg?.ok ?? false;
   return (
-    <section className="sheet lab" style={{ '--c': s.color } as React.CSSProperties} aria-label={`${s.name}の装置`}>
+    <section className="sheet lab" style={{ '--c': dye(s.color) } as React.CSSProperties} aria-label={`${s.name}の装置`}>
       <header>
         <span className="tag">{s.name}</span>
         <span className="dots" aria-label={`${i + 1}段階目、全${ROUNDS}段階`}>{Array.from({ length: ROUNDS }, (_, k) => <i key={k} className={k < i ? 'done' : k === i ? 'now' : ''} />)}</span>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { dye, pigment } from '../content/build';
 import { ITEMS, PRICE, RARITY } from '../content/items';
 import { PLACES } from '../content/places';
 import { phaseName, toPhaseUp } from '../engine/run';
@@ -7,6 +8,8 @@ import { useGame, type Look } from '../store';
 import { fishAt, spotOf } from '../world/town';
 import { EXTRAS, HAIR_COLORS, HAIRS, PANTS, SHIRTS, SKINS } from '../content/looks';
 import { download, unpack } from './backup';
+import { Face } from './Face';
+import { Pic } from './Pic';
 import { travel } from './Scene';
 import { play } from './sound';
 
@@ -46,7 +49,7 @@ export function Avatar() {
         <fieldset className="pick" key={o.key}>
           <legend>{o.label}</legend>
           <div className="pick-row">{o.items.map((v, i) => (
-            <button key={v} className={o.color ? 'swatch' : 'opt'} style={o.color ? { background: v } : undefined} aria-label={o.color ? `${o.label} ${i + 1}` : undefined} aria-pressed={save.look[o.key] === v} onClick={() => set({ [o.key]: v })}>{o.names?.[v]}</button>
+            <button key={v} className={o.color ? 'swatch' : 'opt'} style={o.color ? { background: pigment(v) } : undefined} aria-label={o.color ? `${o.label} ${i + 1}` : undefined} aria-pressed={save.look[o.key] === v} onClick={() => set({ [o.key]: v })}>{o.names?.[v]}</button>
           ))}</div>
         </fieldset>
       ))}
@@ -82,7 +85,7 @@ export function MapView() {
         <button onClick={() => go('guide')}><b>広場</b><small>レオナ・ダビ</small></button>
         {PLACES.filter((p) => save.found[p.id]).map((p) => {
           const b = toPhaseUp(p.id, save.places[p.id], save.first);
-          return <button key={p.id} style={{ '--c': p.color } as React.CSSProperties} onClick={() => go(p.id)}><b>{p.name}</b><small>{save.booted[p.id] ? `${phaseName(save.places[p.id].phase)}${b ? `・あと${b.total - b.done}` : ''}` : '眠っている'}</small></button>;
+          return <button key={p.id} style={{ '--c': dye(p.color) } as React.CSSProperties} onClick={() => go(p.id)}><b>{p.name}</b><small>{save.booted[p.id] ? `${phaseName(save.places[p.id].phase)}${b ? `・あと${b.total - b.done}` : ''}` : '眠っている'}</small></button>;
         })}
       </nav>
     </>
@@ -98,17 +101,20 @@ function TownMap({ top }: { top: React.ReactNode }) {
       {top}
       <nav className="map-list" aria-label="町の中で行ける場所">
         <button onClick={to(home.x + Math.sin(a) * 2.3, home.z + Math.cos(a) * 2.3)}><b>自分の家</b><small>建物 {built + 1}・置いたもの {t.town.length - built - 1}</small></button>
-        <button style={{ '--c': '#f2674a' } as React.CSSProperties} onClick={to(STALLS.shop[0], STALLS.shop[1] + 1.6)}><b>ショップ</b><small>買う・持ちこむ</small></button>
-        <button style={{ '--c': '#22b08a' } as React.CSSProperties} onClick={to(STALLS.swap[0], STALLS.swap[1] + 1.6)}><b>交換所</b><small>品物を替える</small></button>
-        {spot && <button style={{ '--c': '#3f7fd6' } as React.CSSProperties} onClick={() => { const [x, z, r] = fishAt(spot); travel('warp', () => stand(x - Math.sin(r) * 1.1, z - Math.cos(r) * 1.1, r)); }}><b>釣りスポット</b><small>エサ {save.fish.bait}</small></button>}
-        <button style={{ '--c': '#3f7fd6' } as React.CSSProperties} onClick={to(0, 10)}><b>舟着き場</b><small>島へ戻る舟</small></button>
-        {save.bridge && <button style={{ '--c': '#7d5636' } as React.CSSProperties} onClick={to(0, -10.6)}><b>橋</b><small>島まで歩く</small></button>}
+        <button style={{ '--c': dye('#f2674a') } as React.CSSProperties} onClick={to(STALLS.shop[0], STALLS.shop[1] + 1.6)}><b>ショップ</b><small>買う・持ちこむ</small></button>
+        <button style={{ '--c': dye('#22b08a') } as React.CSSProperties} onClick={to(STALLS.swap[0], STALLS.swap[1] + 1.6)}><b>交換所</b><small>品物を替える</small></button>
+        {spot && <button style={{ '--c': dye('#3f7fd6') } as React.CSSProperties} onClick={() => { const [x, z, r] = fishAt(spot); travel('warp', () => stand(x - Math.sin(r) * 1.1, z - Math.cos(r) * 1.1, r)); }}><b>釣りスポット</b><small>エサ {save.fish.bait}</small></button>}
+        <button style={{ '--c': dye('#3f7fd6') } as React.CSSProperties} onClick={to(0, 10)}><b>舟着き場</b><small>島へ戻る舟</small></button>
+        {save.bridge && <button style={{ '--c': dye('#7d5636') } as React.CSSProperties} onClick={to(0, -10.6)}><b>橋</b><small>島まで歩く</small></button>}
       </nav>
     </>
   );
 }
 
 const KIND = { wear: '身につける', trail: '足あと', plaza: '広場と町' } as const;
+/** 足あとの絵。くつの跡のまわりに、残るものを散らす */
+const STEPS: Record<string, [string[], string]> = { petal: [['#d995a4', '#e8bcc4'], 'M0-5Q4-1 0 5Q-4-1 0-5z'], bubble: [['#7fb0ba', '#b9d6d6'], 'M4 0A4 4 0 1 1-4 0 4 4 0 1 1 4 0zM2.600 0A2.600 2.600 0 1 0-2.600 0 2.600 2.600 0 1 0 2.600 0z'], spark: [['#c8643a', '#d9a23f'], 'M0-6L1.300-1.300 5 0 1.300 1.300 0 6-1.300 1.300-5 0-1.300-1.300z'], aurora: [['#5f9e8a', '#7d6aa0', '#5b8bb0'], 'M-2-7Q3-3 0 1T2 8L-1 6Q-4 2-2-1T-2-7z'] };
+const Steps = ({ id }: { id: string }) => <svg className="steps" viewBox="0 0 76 76" width="76" height="76" aria-hidden="true">{[[24, 60, 10], [44, 40, 22], [30, 18, 4]].map(([x, y, r], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${r})`} fill="#6a5f50" opacity={0.4 + i * 0.2}><ellipse cy="-4" rx="4.500" ry="6.500" /><ellipse cy="6.500" rx="3.400" ry="3" /></g>)}{Array.from({ length: 9 }, (_, i) => <path key={i} d={STEPS[id]?.[1]} fill={STEPS[id]?.[0][i % STEPS[id]![0].length]} transform={`translate(${16 + ((i * 29) % 47)} ${66 - i * 6.700}) rotate(${i * 47}) scale(${0.8 + (i % 3) * 0.25})`} />)}</svg>;
 export function Items() {
   const { save, buy } = useGame();
   return (
@@ -123,6 +129,7 @@ export function Items() {
           return (
             <li key={i.id} className={`${own ? 'own' : ''} r${i.rarity}`}>
               <small>{RARITY[i.rarity]}・{KIND[i.kind]}</small>
+              {i.kind === 'trail' ? <Steps id={i.id} /> : i.kind === 'wear' ? <Face look={{ ...save.look, extra: i.id }} size={76} /> : <Pic id={i.id} />}
               <b>{i.name}</b>
               {own ? <em>手に入れた</em> : <button disabled={save.bits < price} onClick={() => buy(i.id) && play(i.rarity === 'L' ? 'legend' : 'open')}>{price} ビット</button>}
             </li>

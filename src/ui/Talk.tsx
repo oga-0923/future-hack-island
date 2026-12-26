@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dye } from '../content/build';
 import { GUIDE, place, PLACES } from '../content/places';
 import { goalName, LAST, next, phaseName, toPhaseUp } from '../engine/run';
 import { useGame, type PlaceId } from '../store';
@@ -45,7 +46,7 @@ export function Talk({ who, fresh }: { who: PlaceId | 'guide'; fresh?: boolean }
   const seen = () => patch((v) => ({ met: { ...v.met, [who]: true } }));
   const leave = () => { seen(); open(null); };
   return (
-    <section className="talk" style={{ '--c': p?.color ?? '#f2674a' } as React.CSSProperties} aria-label={`${r.name}との会話`}>
+    <section className="talk" style={{ '--c': dye(p?.color ?? '#f2674a') } as React.CSSProperties} aria-label={`${r.name}との会話`}>
       <p className="who"><b>{r.name}</b><span>{r.role}</span>{p && on && <em>{phaseName(save.places[p.id].phase)}</em>}</p>
       <p className="line" aria-live="polite">{lines[i]}</p>
       {last && bar && !fresh && <Gauge done={bar.done} total={bar.total} to={goalName(save.places[p!.id].phase)} />}

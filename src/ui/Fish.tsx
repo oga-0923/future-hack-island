@@ -11,7 +11,7 @@ import { Pic, Prize } from './Pic';
 import { play } from './sound';
 
 type Step = 'idle' | 'wait' | 'bite' | 'pull' | 'show';
-const GOLDS = ['#ffd84d', '#fff3b8', '#ffffff'];
+const GOLDS = ['#d9b25a', '#f0dca6', '#f7f0e0'];
 const pct = (n: number) => `${n / 10}%`;
 
 export function FishPanel({ demo }: { demo?: Catch }) {
@@ -51,7 +51,7 @@ export function FishPanel({ demo }: { demo?: Catch }) {
   if (step === 'show' && got) {
     const raw = got.kind === 'boots' || got.kind === 'broken', gold = got.kind === 'gold';
     return (
-      <div className={`run end catch ${gold ? 'gold' : ''}`} style={{ '--c': '#4c8dff' } as React.CSSProperties}>
+      <div className={`run end catch ${gold ? 'gold' : ''}`} style={{ '--c': '#3f6b88' } as React.CSSProperties}>
         {!raw && <div className="rays" aria-hidden />}
         {gold && <Confetti n={3} power={2.4} colors={GOLDS} />}
         {got.kind === 'chest' && ready && <Confetti n={4} power={1.1} colors={GOLDS} />}

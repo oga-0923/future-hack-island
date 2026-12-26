@@ -13,6 +13,8 @@ export interface Look {
   top: string;
   bottom: string;
   extra: string;
+  /** 住人だけの服。主人公とフレンドは、いつも同じ上着 */
+  outfit?: 'coat' | 'overall' | 'apron' | 'haori' | 'doublet' | 'smock' | 'doll';
 }
 export type PlaceId = SubjectId;
 export const PLACE_IDS: PlaceId[] = ['math', 'science', 'social', 'japanese', 'english'];

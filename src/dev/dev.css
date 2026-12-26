@@ -1,7 +1,7 @@
 /* 開発者画面。ゲームの見た目（ui/style.css）には影響させない */
 .dev-game { position: absolute; inset: 0; transform: translateZ(0); overflow: hidden; }
-.dev-game .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #16243a; color: #fff; font-weight: 700; z-index: 99; }
-.dev-game .boot i { width: 34px; height: 34px; border-radius: 9px; background: #ffd84d; transform: rotate(45deg); }
+.dev-game .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #263c49; color: #f1e8d4; font-weight: 700; z-index: 99; }
+.dev-game .boot i { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #c9a35a; }
 .desk { position: fixed; inset: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); background: #dfe3e8; color: #1b1f24; font-size: 14px; line-height: 1.6; }
 .desk.hide { grid-template-columns: minmax(0, 1fr); }
 .desk.hide aside { display: none; }
@@ -16,8 +16,8 @@ aside [aria-pressed=true], .dbar [aria-pressed=true] { background: #1b1f24; bord
 .good[aria-pressed=true] { background: #16733f !important; border-color: #16733f !important; }
 .bad[aria-pressed=true] { background: #b3261e !important; border-color: #b3261e !important; }
 .drow { display: flex; gap: 6px; flex-wrap: wrap; }
-.done span { display: block; height: 6px; border-radius: 3px; background: #dfe3e8; overflow: hidden; margin-bottom: 4px; }
-.done i { display: block; height: 100%; background: #16733f; }
+aside .done span { display: block; height: 6px; border-radius: 3px; background: #dfe3e8; overflow: hidden; margin-bottom: 4px; }
+aside .done i { display: block; height: 100%; background: #16733f; }
 .dnote { background: #fff3c4; padding: 8px 10px; border-radius: 7px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
 .dnote button { margin-left: 8px; }
 .dlist { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }

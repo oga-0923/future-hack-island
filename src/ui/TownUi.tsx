@@ -1,5 +1,6 @@
 // マイタウンの画面。町のボタン、つくる画面、建物のデザイン、ショップ、交換所
 import { useRef, useState } from 'react';
+import { pigment } from '../content/build';
 import { ALL, DECOS, FLOORING, good, GOODS, nameOf, isCollection, isGold, ROOFS, SHAPES, SPOT, TOPS, WALLPAPER, WALLS, type Design } from '../content/goods';
 import { canBuy, design, find, HOUSES, LIMIT, owned, priceOf, spare, swappable, tint, tintOf } from '../engine/town';
 import { useGame, type Door } from '../store';
@@ -91,12 +92,12 @@ export function Edit() {
             {p.d && <button onClick={() => { play('tap'); open({ kind: 'design', u: p.u }); }}>デザインを変える</button>}
             {p.id !== 'home' && <button onClick={act(stow)}>しまう</button>}
           </div>
-          {g && g.tints.length > 1 && !isCollection(p.id) && <div className="row" role="group" aria-label="色">{g.tints.map((c, i) => <button key={c} className="swatch" style={{ background: c }} aria-label={`色 ${i + 1}`} aria-pressed={p.c === i} onClick={() => { play('tap'); town((x) => tint(x, where, p.u, i)); }} />)}</div>}
+          {g && g.tints.length > 1 && !isCollection(p.id) && <div className="row" role="group" aria-label="色">{g.tints.map((c, i) => <button key={c} className="swatch" style={{ background: pigment(c) }} aria-label={`色 ${i + 1}`} aria-pressed={p.c === i} onClick={() => { play('tap'); town((x) => tint(x, where, p.u, i)); }} />)}</div>}
         </>
       ) : tab === 'look' ? (
         where === 'town'
           ? <label className="field">町の名前（この端末の外には出ません）<input maxLength={10} value={t.name} placeholder="マイタウン" onChange={(e) => town((x) => ({ ...x, name: e.target.value }))} autoComplete="off" /></label>
-          : <>{([['壁', 'wall', WALLPAPER], ['床', 'floor', FLOORING]] as const).map(([label, key, cs]) => <div key={key} className="row paint" role="group" aria-label={label}><b>{label}</b>{cs.map((c, i) => <button key={c} className="swatch" style={{ background: c }} aria-label={`${label} ${i + 1}`} aria-pressed={t[key] === i} onClick={() => { play('tap'); town((x) => ({ ...x, [key]: i })); }} />)}</div>)}</>
+          : <>{([['壁', 'wall', WALLPAPER], ['床', 'floor', FLOORING]] as const).map(([label, key, cs]) => <div key={key} className="row paint" role="group" aria-label={label}><b>{label}</b>{cs.map((c, i) => <button key={c} className="swatch" style={{ background: pigment(c) }} aria-label={`${label} ${i + 1}`} aria-pressed={t[key] === i} onClick={() => { play('tap'); town((x) => ({ ...x, [key]: i })); }} />)}</div>)}</>
       ) : (
         <>
           <p className="fine" role="status">{note || (where === 'town' ? '選ぶと町に出る。置いてあるものは、押すと動かせる。なぞると見る場所が変わる。' : '選ぶと部屋に出る。置いてあるものは、押すと動かせる。')}</p>
@@ -121,7 +122,7 @@ export function DesignPanel({ u }: { u: number }) {
     <fieldset className="pick"><legend>{label}</legend><div className="pick-row">{Object.entries(o).map(([k, v]) => <button key={k} className="opt" aria-pressed={d[key] === k} onClick={() => set({ [key]: k })}>{v}</button>)}</div></fieldset>
   );
   const colors = (label: string, key: 'wall' | 'top' | 'door', cs: string[]) => (
-    <fieldset className="pick"><legend>{label}</legend><div className="pick-row">{cs.map((c, i) => <button key={c} className="swatch" style={{ background: c }} aria-label={`${label} ${i + 1}`} aria-pressed={d[key] === c} onClick={() => set({ [key]: c })} />)}</div></fieldset>
+    <fieldset className="pick"><legend>{label}</legend><div className="pick-row">{cs.map((c, i) => <button key={c} className="swatch" style={{ background: pigment(c) }} aria-label={`${label} ${i + 1}`} aria-pressed={d[key] === c} onClick={() => set({ [key]: c })} />)}</div></fieldset>
   );
   return (
     <section className="sheet" aria-label="建物のデザイン">

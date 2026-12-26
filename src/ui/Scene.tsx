@@ -4,6 +4,7 @@
 import { nextTip } from '../content/tips';
 import { useGame, type Curtain, type Look, type Shift } from '../store';
 import { control } from '../world/control';
+import { isle, voyager } from '../world/portrait';
 import { Face } from './Face';
 import { play } from './sound';
 
@@ -41,33 +42,28 @@ export function travel(kind: Curtain, act: () => void, say: { title?: string; su
   }, out);
 }
 
+/** 波。山の線を重ねて、版画のように見せる */
+const CREST = (y: number) => `M0 ${y}${Array.from({ length: 12 }, (_, i) => `C${i * 100 + 26} ${y - 1} ${i * 100 + 44} ${y - 25} ${i * 100 + 68} ${y - 22}C${i * 100 + 80} ${y - 20} ${i * 100 + 84} ${y - 4} ${(i + 1) * 100} ${y}`).join('')}`;
 const Swell = ({ c, i }: { c: string; i: number }) => (
-  <svg className={`swell s${i}`} viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill={c} d="M0 30Q50 0 100 30T200 30T300 30T400 30T500 30T600 30T700 30T800 30T900 30T1000 30T1100 30T1200 30V300H0z" /></svg>
-);
-const Isle = ({ side, town }: { side: string; town: boolean }) => (
-  <svg className={`isle ${side}`} viewBox="0 0 160 80" aria-hidden="true">
-    <path d="M0 80Q14 52 46 50T112 46T160 80z" fill="#6bb566" /><path d="M0 80Q10 66 30 66H132Q150 66 160 80z" fill="#f0dcae" />
-    {town ? <><path d="M50 52V34h22v18z" fill="#f6f3ea" /><path d="M45 36l16-14 16 14z" fill="#e4573d" /><path d="M88 50V26h18v24z" fill="#a9cdf2" /><path d="M84 28l13-13 13 13z" fill="#3f7fd6" /></> : <><path d="M72 50V14h12v36z" fill="#f3f0e8" /><circle cx="78" cy="11" r="7" fill="#ffd84d" /><circle cx="46" cy="42" r="11" fill="#4f9c58" /><circle cx="112" cy="40" r="12" fill="#4f9c58" /></>}
+  <svg className={`swell s${i}`} viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+    <path fill={c} d={`${CREST(28)}V300H0z`} />
+    {[34, 44, 58].map((y, k) => <path key={y} d={CREST(y)} fill="none" stroke="#efe6cf" strokeWidth={2.4 - k * 0.7} opacity={0.75 - k * 0.24} vectorEffect="non-scaling-stroke" />)}
   </svg>
 );
+const Isle = ({ side, town }: { side: string; town: boolean }) => <img className={`isle ${side}`} src={isle(town)} alt="" />;
+/** 横にたなびく雲 */
+const Cloud = ({ i }: { i: number }) => <svg className={`cloud c${i}`} viewBox="0 0 220 44" aria-hidden="true"><path d="M8 31q22-9 46-7 12-14 32-11 14-11 34-4 18-6 30 6 22-4 34 6 14 0 28 9-30 6-62 4-26 7-52 2-28 5-50-1-24 2-40-4z" /></svg>;
 /** 乗船画面。自分の乗った舟が、行き先へ進む。下にひとことアドバイス */
 function Voyage({ s }: { s: Shift }) {
-  const look = useGame((g) => g.save.look), home = s.title === '島';
+  const look = useGame((g) => g.save.look), home = s.title === '島', src = voyager(look);
   return (
     <div className={`voy ${control.time}`}>
-      <i className="sun" /><i className="cloud c1" /><i className="cloud c2" /><i className="cloud c3" />
+      <i className="sun" /><Cloud i={1} /><Cloud i={2} /><Cloud i={3} />
       <Isle side="from" town={home} /><Isle side="to" town={!home} />
-      <Swell c="#7cc4e4" i={1} /><Swell c="#4fa9d6" i={2} />
-      <div className="ship">
-        <span className="rider"><Face look={look} size={64} bg="none" /></span>
-        <svg viewBox="0 0 120 110" aria-hidden="true">
-          <path d="M74 6v70" stroke="#7d5636" strokeWidth="5" strokeLinecap="round" />
-          <path d="M79 10c24 14 31 34 33 54H79z" fill="#fff6df" /><path d="M74 6l-16 7 16 7z" fill="#ffd84d" />
-          <path d="M8 74h104c-5 20-16 30-30 30H40c-16 0-27-10-32-30z" fill="#e4573d" /><path d="M8 74h104l-2 8H10z" fill="#ffffff" />
-        </svg>
-      </div>
-      <Swell c="#2f86bd" i={3} /><Swell c="#1f6fa8" i={4} />
-      <div className="where">{s.look && <Face look={s.look} size={72} bg="#ffffff" />}<b>{s.title}へ</b>{s.sub && s.sub !== 'FUTURE HACK ISLAND' && <span>{s.sub}</span>}</div>
+      <Swell c="#7fa3a8" i={1} /><Swell c="#55828f" i={2} />
+      <div className="ship">{src && <img src={src} alt="" />}</div>
+      <Swell c="#38637a" i={3} /><Swell c="#27495f" i={4} />
+      <div className="where">{s.look && <Face look={s.look} size={72} />}<b>{s.title}へ</b>{s.sub && s.sub !== 'FUTURE HACK ISLAND' && <span>{s.sub}</span>}</div>
       <p className="tip"><b>TIPS</b><span>{s.tip}</span></p>
     </div>
   );

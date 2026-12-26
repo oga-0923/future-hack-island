@@ -31,7 +31,8 @@ export function Confetti({ n, power, colors }: { n: number; power: number; color
         g.translate(p.x, p.y);
         g.rotate(p.r);
         g.fillStyle = p.c;
-        g.fillRect(-p.s / 2, (-p.s / 2) * Math.cos(p.r * 2), p.s, p.s * Math.cos(p.r * 2));
+        const w2 = p.s * 0.42, h2 = p.s * 1.2 * Math.cos(p.r * 2);
+        g.fillRect(-w2 / 2, -h2 / 2, w2, h2);
         g.restore();
       }
       if (t < 150) raf = requestAnimationFrame(loop);

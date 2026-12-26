@@ -10,7 +10,7 @@ export function card(code: string, me: Me): string {
   const c = document.createElement('canvas'), g = c.getContext('2d')!;
   c.width = 900;
   c.height = 1170;
-  g.fillStyle = '#16243a';
+  g.fillStyle = '#263c49';
   g.fillRect(0, 0, 900, 1170);
   control.shot?.(g, 900, 560);
   const q = qrcode(0, 'L');
@@ -22,16 +22,16 @@ export function card(code: string, me: Me): string {
   g.fillRect(x0, y0, side, side);
   g.fillStyle = '#000000';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(x0 + (x + 4) * k, y0 + (y + 4) * k, k, k);
-  g.fillStyle = '#ffd84d';
-  g.font = `900 44px ${FONT}`;
+  g.fillStyle = '#e3c37a';
+  g.font = `400 44px "Zen Antique", ${FONT}`;
   ['この町に、', '遊びに来て。'].forEach((t, i) => g.fillText(t, 606, 680 + i * 58));
-  g.fillStyle = '#ffffff';
+  g.fillStyle = '#f7f0e0';
   g.font = `700 25px ${FONT}`;
   ['「フレンド」の', '「追加」で画像を', '読みこむと、', '町に入れる。'].forEach((t, i) => g.fillText(t, 608, 810 + i * 40));
   // 旗印と称号
   g.fillStyle = COLORS[me.color]!;
   g.beginPath();
-  g.roundRect(608, 950, 44, 44, 13);
+  g.roundRect(608, 950, 44, 44, 5);
   g.fill();
   g.save();
   g.translate(615, 957);
@@ -41,11 +41,11 @@ export function card(code: string, me: Me): string {
   g.lineJoin = g.lineCap = 'round';
   g.stroke(new Path2D(EMBLEMS[me.emblem]!.d));
   g.restore();
-  g.fillStyle = '#ffffff';
+  g.fillStyle = '#f7f0e0';
   g.font = `900 21px ${FONT}`;
   g.fillText(TITLES[me.title]!.name, 662, 980, 222);
-  g.fillStyle = '#b9c6d8';
-  g.font = `900 25px ${FONT}`;
+  g.fillStyle = '#c9bfa6';
+  g.font = `400 25px "Zen Antique", ${FONT}`;
   ['FUTURE', 'HACK ISLAND'].forEach((t, i) => g.fillText(t, 608, 1080 + i * 32));
   return c.toDataURL('image/jpeg', 0.93);
 }

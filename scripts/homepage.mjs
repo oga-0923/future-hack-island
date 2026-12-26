@@ -23,7 +23,7 @@ const ORDER = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'ru', 'id'];
 let h = readFileSync(`${site}/index.html`, 'utf8');
 if (!h.includes('./hack-island/')) {
   const card = `<article class="proj reveal">
-  <div class="proj-visual" style="background:linear-gradient(#0f1c3055,#0f1c3088),#16243a url(./hack-island/card.jpg) center/cover">
+  <div class="proj-visual" style="background:linear-gradient(#0f1c3055,#0f1c3088),#263c49 url(./hack-island/card.jpg) center/cover">
     <div class="proj-name"><strong>FUTURE<br>HACK<br>ISLAND</strong></div>
   </div>
   <div class="proj-body">

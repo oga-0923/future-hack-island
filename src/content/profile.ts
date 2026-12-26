@@ -14,7 +14,7 @@ export const EMBLEMS: { name: string; d: string }[] = [
   { name: '月', d: 'M19 15.5A8.5 8.5 0 018.5 5 8.5 8.5 0 1019 15.5z' },
   { name: '羅針盤', d: 'M12 2.5a9.5 9.5 0 100 19 9.5 9.5 0 000-19zM15.5 8.5l-2 5-5 2 2-5z' },
 ];
-export const COLORS = ['#f2674a', '#3f7fd6', '#16936e', '#8b6cf0', '#d8568f', '#b97a12', '#16243a'];
+export const COLORS = ['#b5452c', '#3f6b88', '#4c7a5c', '#6f5a86', '#a34f66', '#8f6722', '#2f3a40'];
 export const HELLOS = ['ゆっくり見ていって！', '家の中も見てほしい！', '町のデザイン、どう？', '戦利品を見ていって！', 'まだ作りかけ！', '来てくれてうれしい！', '次は、そっちの町へ行く！', 'すみずみまで歩いてみて！'];
 
 const phase = (s: Save) => Object.values(s.places).map((p) => p.phase);

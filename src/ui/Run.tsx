@@ -1,5 +1,6 @@
 // ロックに挑む画面。学びの内容は、島の仕掛けを開ける鍵として出す
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { dye, pigment } from '../content/build';
 import { RARITY } from '../content/items';
 import { place } from '../content/places';
 import { problem, setOf } from '../content/sets';
@@ -15,7 +16,7 @@ import { travel } from './Scene';
 import { play } from './sound';
 
 type RunPanel = Extract<Panel, { kind: 'run' }>;
-const PARTY = ['#ffd84d', '#ff5f8f', '#5fd4ff', '#ffffff', '#8bff9f'];
+const PARTY = ['#d9b25a', '#b5452c', '#3f6b88', '#f3ead6', '#6f9f8d'];
 
 export function Run({ run }: { run: RunPanel }) {
   const { open, answer, burst, patch, save } = useGame();
@@ -48,7 +49,7 @@ export function Run({ run }: { run: RunPanel }) {
   };
   if (end) return res.every(Boolean) ? <Clear run={run} lucky={lucky} total={ids.length} /> : <Near run={run} open={res.filter(Boolean).length} total={ids.length} />;
   return (
-    <div className="run" style={{ '--c': run.step ? p.color : '#7df0ff' } as React.CSSProperties}>
+    <div className="run" style={{ '--c': run.step ? dye(p.color) : '#8fc7c4' } as React.CSSProperties}>
       <header className="run-top">
         <button className="ghost" onClick={() => travel('warp', () => open(null))}>離れる</button>
         <p>{set ? set.code : run.step ? '戻ってきたロック' : '残響'}</p>
@@ -152,7 +153,7 @@ function Near({ run, open: n, total }: { run: RunPanel; open: number; total: num
   const { open, startRun } = useGame();
   const rest = total - n;
   return (
-    <div className="run end near" style={{ '--c': place(run.place).color } as React.CSSProperties}>
+    <div className="run end near" style={{ '--c': dye(place(run.place).color) } as React.CSSProperties}>
       <div className="end-box">
         <p className="ratio"><b>{n}</b> / {total}</p>
         <h2>{rest === 1 ? 'あと、ひとつ！' : rest <= 3 ? `あと${rest}つで、開く。` : '仕掛けの形が、見えてきた。'}</h2>
@@ -200,10 +201,10 @@ function Clear({ run, lucky, total }: { run: RunPanel; lucky: boolean; total: nu
   const bar = run.step ? toPhaseUp(run.place, save.places[run.place], save.first) : null;
   const ready = !w?.item || seen;
   return (
-    <div className="run end clear" style={{ '--c': run.step ? p.color : '#7df0ff' } as React.CSSProperties}>
+    <div className="run end clear" style={{ '--c': run.step ? dye(p.color) : '#8fc7c4' } as React.CSSProperties}>
       <div className="rays" aria-hidden />
-      <Confetti n={1} power={1.5} colors={[...PARTY, p.color]} />
-      {out && w?.item && <Confetti n={2} power={{ N: 0.6, R: 1.1, L: 2.2 }[w.item.rarity]} colors={w.item.rarity === 'L' ? ['#ffd84d', '#fff3b8', '#ffffff'] : PARTY} />}
+      <Confetti n={1} power={1.5} colors={[...PARTY, pigment(p.color)]} />
+      {out && w?.item && <Confetti n={2} power={{ N: 0.6, R: 1.1, L: 2.2 }[w.item.rarity]} colors={w.item.rarity === 'L' ? ['#d9b25a', '#f0dca6', '#f7f0e0'] : PARTY} />}
       <div className="end-box">
         <h2 className="slam" aria-label="クリア！">{[...'CLEAR!!'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.06}s` }}>{c}</span>)}</h2>
         <p className="ratio"><b>{total}</b> / {total}</p>
@@ -251,11 +252,11 @@ export function PhaseUp({ panel }: { panel: Extract<Panel, { kind: 'phaseup' }> 
     return () => ts.forEach(clearTimeout);
   }, []);
   return (
-    <div className={`phaseup s${step}`} style={{ '--c': p.color } as React.CSSProperties}>
+    <div className={`phaseup s${step}`} style={{ '--c': dye(p.color) } as React.CSSProperties}>
       {step === 0 && <p className="omen" role="status">{p.name}が、変わろうとしている……</p>}
       {step > 0 && (
         <>
-          <Confetti n={step} power={step === 1 ? 2.6 : 1.4} colors={[...PARTY, p.color]} />
+          <Confetti n={step} power={step === 1 ? 2.6 : 1.4} colors={[...PARTY, pigment(p.color)]} />
           <h1 aria-label={to === LAST ? 'オールクリア！' : 'フェーズアップ！'}>{(to === LAST ? ['ALL', 'CLEAR!!'] : ['PHASE', 'UP!!']).map((l, r) => <span key={l}>{[...l].map((c, i) => <i key={i} style={{ animationDelay: `${(r * 5 + i) * 0.055}s` }}>{c}</i>)}</span>)}</h1>
           <p className="num" role="status">{to === LAST ? <b>{p.name}</b> : <><span>PHASE {to - 1}</span><b>{phaseName(to)}</b></>}</p>
         </>
