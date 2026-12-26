@@ -158,3 +158,9 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 26px; border: 1px sol
 .items button { width: 100%; }
 .choice.wrong kbd { color: #4a3a22; }
 .items li:not(.own) small { color: #51483b; }
+/* 細い画面でマウスを使うとき、歩き方の案内は下のボタンの、さらに下に置く */
+@media (max-width: 640px) and (hover: hover) { .menu, .joy { bottom: 40px; } .keys { right: 14px; bottom: 7px; } }
+/* 上のボタンの列と、財布・つぎの目標が並びきらない幅では、財布を1段下げる */
+@media (min-width: 641px) and (max-width: 960px) { .status { top: calc(max(14px, env(safe-area-inset-top)) + 54px); } }
+/* とても細い画面では、スティックをボタンの上へ逃がす */
+@media (max-width: 350px) { .joy { bottom: 256px; left: 12px; } .keys { display: none; } }
